@@ -15,6 +15,7 @@ https://weather-react-tscript.netlify.app/
 - Pronóstico extendido de 5 días.
 - Simulación de radar de precipitación con controles de zoom y velocidad.
 - Integración con geolocalización del navegador para consultar el clima de la ubicación actual.
+- Navegación inferior con accesos directos a pronóstico, radar y búsqueda.
 - Cambio de tema entre dos modos visuales: Crimson y Elite.
 - Estados de carga, error y sin resultados con mensajes amigables.
 - Diseño responsivo con estilos en CSS Modules y Tailwind para componentes auxiliares.
@@ -54,7 +55,13 @@ https://weather-react-tscript.netlify.app/
    npm install
    ```
 
-3. Crea un archivo de entorno en la raíz del proyecto llamado `.env` y agrega tu clave API:
+3. Crea un archivo de entorno en la raíz del proyecto a partir de la plantilla incluida:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Edita `.env` y agrega tu clave API:
 
    ```env
    VITE_API_KEY_WEATHER_APP=tu_clave_api_aqui
@@ -73,18 +80,32 @@ https://weather-react-tscript.netlify.app/
 ## Scripts disponibles
 
 - `npm run dev` Inicia el entorno de desarrollo.
-- `npm run build` Compila la aplicación para producción.
+- `npm run build` Compila la aplicación para producción (`tsc -b` + `vite build`, incluye el chequeo de tipos).
 - `npm run lint` Ejecuta ESLint sobre el proyecto.
 - `npm run preview` Sirve la build generada localmente.
-- `npm run opencode` Ejecuta un script auxiliar del proyecto.
+- `npm run opencode` Lanza la CLI de opencode cargando las variables de `.env` (requiere `opencode` instalado; `STITCH_API_KEY` es opcional y solo se usa para el MCP de Stitch).
 
 ## Estructura del proyecto
 
+- `src/App.tsx` Componente raíz: skip-nav, header, modal de búsqueda, contenido principal y navegación inferior.
 - `src/components` Contiene los componentes de UI como el formulario, dashboard, header, alertas, spinner y ErrorBoundary.
 - `src/store` Gestiona el estado global con Zustand y las peticiones a la API.
 - `src/types` Define los tipos TypeScript usados por la app.
 - `src/utils` Incluye utilidades para formateo de temperatura, tiempo y etiquetas de calidad del aire.
 - `src/data` Contiene datos auxiliares como la lista de países.
+- `scripts` Script auxiliar para lanzar opencode con el entorno cargado.
+- `docs` Documentación adicional del proyecto (ver abajo).
+
+## Documentación
+
+Archivos en `docs/`:
+
+- `docs/architecture.md` Arquitectura técnica y árbol de componentes.
+- `docs/api.md` Integración con los endpoints de OpenWeatherMap.
+- `docs/components.md` Detalle de cada componente.
+- `docs/deployment.md` Guía de despliegue.
+
+También existe `AGENTS.md` con convenciones y reglas para agentes de código.
 
 ## Integración con la API
 
@@ -97,7 +118,7 @@ La aplicación consume los siguientes endpoints de OpenWeatherMap:
 
 ## Notas importantes
 
-- El archivo `.env` no debe compartirse públicamente porque contiene credenciales sensibles.
+- El archivo `.env` no debe compartirse públicamente porque contiene credenciales sensibles. Ya está excluido del repositorio en `.gitignore` (solo se versiona `.env.example`).
 - La app usa almacenamiento local para recordar el tema seleccionado entre sesiones.
 - Si la API no responde o la ciudad no existe, se muestran mensajes de advertencia en la interfaz.
 

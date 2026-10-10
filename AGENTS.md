@@ -55,9 +55,9 @@ No test framework is configured (no test deps in package.json).
 
 ## Gotchas
 
-- `.env` is NOT in `.gitignore` — contains a real API key. Do not commit secrets.
+- `.env` IS in `.gitignore` (only `.env.example` is tracked). Contains a real API key locally — do not commit secrets.
 - No `npm test` equivalent exists; no test infrastructure.
-- `src/modules/` is a dead directory.
+- Extra docs live in `docs/` (architecture, api, components, deployment).
 
 ## Agent Rules
 
