@@ -189,7 +189,7 @@ export default function Dashboard({ weather }: DashboardProps) {
         <div className={styles.topAccent}></div>
         <div className={styles.heroHeader}>
           <div>
-            <p className="font-label-caps var-label">LIVE | {weather.name.toUpperCase()}, {weather.countryCode.toUpperCase()}</p>
+            <p className="font-label-caps var-label">EN VIVO | {weather.name.toUpperCase()}, {weather.countryCode.toUpperCase()}</p>
             <h2 className={`${styles.heroDescription} font-display`}>{weather.description}</h2>
           </div>
           <div className={styles.heroIcon}>
@@ -202,7 +202,7 @@ export default function Dashboard({ weather }: DashboardProps) {
             <span className={styles.tempUnit}>°C</span>
           </div>
           <div className={styles.feelsGroup}>
-            <p className="font-label-caps var-label">FEELS LIKE</p>
+            <p className="font-label-caps var-label">SENSACIÓN TÉRMICA</p>
             <p className={`${styles.feelsVal} font-headline`}>{weather.feels_like}°C</p>
           </div>
         </div>
@@ -213,7 +213,7 @@ export default function Dashboard({ weather }: DashboardProps) {
         <div className={styles.metricsList}>
           <div className={styles.metricItem}>
             <div>
-              <p className="font-label-caps var-label">AIR QUALITY</p>
+              <p className="font-label-caps var-label">CALIDAD DEL AIRE</p>
               <h3 className={`${styles.metricVal} font-headline`}>{weather.airQuality.label}</h3>
             </div>
             <span className={`${styles.aqiPulse} ${getAqiClass(weather.airQuality.aqi, styles)}`}></span>
@@ -221,7 +221,7 @@ export default function Dashboard({ weather }: DashboardProps) {
 
           <div className={styles.metricItem}>
             <div>
-              <p className="font-label-caps var-label">HUMIDITY</p>
+              <p className="font-label-caps var-label">HUMEDAD</p>
               <h3 className={`${styles.metricVal} font-headline`}>{weather.humidity}%</h3>
             </div>
             <Droplet className={styles.metricIcon} size={20} />
@@ -229,7 +229,7 @@ export default function Dashboard({ weather }: DashboardProps) {
 
           <div className={styles.metricItem}>
             <div>
-              <p className="font-label-caps var-label">WIND SPEED</p>
+              <p className="font-label-caps var-label">VIENTO</p>
               <h3 className={`${styles.metricVal} font-headline`}>{weather.windSpeed} km/h</h3>
             </div>
             <Wind className={styles.metricIcon} size={20} />
@@ -237,7 +237,7 @@ export default function Dashboard({ weather }: DashboardProps) {
 
           <div className={styles.metricItem} style={{ borderBottom: "none", paddingBottom: 0 }}>
             <div>
-              <p className="font-label-caps var-label">PRESSURE</p>
+              <p className="font-label-caps var-label">PRESIÓN</p>
               <h3 className={`${styles.metricVal} font-headline`}>{weather.pressure} hPa</h3>
             </div>
             <Gauge className={styles.metricIcon} size={20} />
@@ -245,7 +245,7 @@ export default function Dashboard({ weather }: DashboardProps) {
         </div>
         <div className={styles.metricsFooter}>
           <button className={styles.analyticsBtn}>
-            DETAILED METRICS
+            MÉTRICAS DETALLADAS
           </button>
         </div>
       </div>
@@ -253,7 +253,7 @@ export default function Dashboard({ weather }: DashboardProps) {
       {/* 3. 24-Hour Precision Forecast Ribbon */}
       <div className={`${styles.card} ${styles.hourlyCard}`}>
         <div className={styles.hourlyHeader}>
-          <p className="font-label-caps var-label">24-HOUR PRECISION FORECAST</p>
+          <p className="font-label-caps var-label">PRONÓSTICO 24 HORAS</p>
           <div className={styles.hourlyIndicators}>
             <span className={styles.indicatorActive}></span>
             <span className={styles.indicatorInactive}></span>
@@ -262,7 +262,7 @@ export default function Dashboard({ weather }: DashboardProps) {
         <div className={styles.hourlyTimeline}>
           {weather.hourly.map((hour, idx) => (
             <div key={idx} className={styles.timelineItem}>
-              <p className="font-label-caps var-label">{idx === 0 ? "NOW" : hour.time}</p>
+              <p className="font-label-caps var-label">{idx === 0 ? "AHORA" : hour.time}</p>
               <span className={styles.timelineIcon}>
                 {getWeatherIcon(hour.icon, 28)}
               </span>
@@ -275,21 +275,26 @@ export default function Dashboard({ weather }: DashboardProps) {
       {/* 4. Precipitation Radar Simulated Canvas */}
       <div className={`${styles.card} ${styles.radarCard}`} id="radar">
         <div className={styles.radarOverlay}>
-          <p className="font-label-caps var-label">RADAR | PRECIPITATION</p>
+          <p className="font-label-caps var-label">RADAR | PRECIPITACIÓN</p>
         </div>
 
         <div className={styles.canvasContainer}>
-          <canvas ref={radarCanvasRef} className={styles.radarCanvas} />
+          <canvas
+            ref={radarCanvasRef}
+            className={styles.radarCanvas}
+            role="img"
+            aria-label="Simulación animada de radar de precipitación"
+          />
         </div>
 
         <div className={styles.radarControls}>
-          <button className={styles.radarBtn} onClick={handleZoomIn} title="Acercar">
+          <button className={styles.radarBtn} onClick={handleZoomIn} title="Acercar" aria-label="Acercar radar">
             <Plus size={14} />
           </button>
-          <button className={styles.radarBtn} onClick={handleZoomOut} title="Alejar">
+          <button className={styles.radarBtn} onClick={handleZoomOut} title="Alejar" aria-label="Alejar radar">
             <Minus size={14} />
           </button>
-          <button className={styles.radarBtn} onClick={handleSpeedToggle} title="Velocidad Escáner">
+          <button className={styles.radarBtn} onClick={handleSpeedToggle} title="Velocidad del escáner" aria-label="Cambiar velocidad del escáner">
             <RefreshCw size={14} />
           </button>
         </div>
@@ -297,7 +302,7 @@ export default function Dashboard({ weather }: DashboardProps) {
 
       {/* 5. 5-Day Outlook List */}
       <div className={`${styles.card} ${styles.outlookCard}`} id="forecast">
-        <p className="font-label-caps var-label mb-6">5-DAY OUTLOOK</p>
+        <p className="font-label-caps var-label mb-6">{`PRÓXIMOS ${weather.daily.length} DÍAS`}</p>
         <div className={styles.outlookList}>
           {weather.daily.map((day, idx) => (
             <div key={idx} className={styles.outlookRow}>

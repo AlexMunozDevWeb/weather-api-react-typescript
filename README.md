@@ -16,7 +16,7 @@ https://weather-react-tscript.netlify.app/
 - Simulación de radar de precipitación con controles de zoom y velocidad.
 - Integración con geolocalización del navegador para consultar el clima de la ubicación actual.
 - Navegación inferior con accesos directos a pronóstico, radar y búsqueda.
-- Cambio de tema entre dos modos visuales: Crimson y Elite.
+- Cambio de tema entre dos modos visuales: Carmesí (`crimson`) y Azul Élite (`elite`).
 - Estados de carga, error y sin resultados con mensajes amigables.
 - Diseño responsivo con estilos en CSS Modules y Tailwind para componentes auxiliares.
 - Accesibilidad WCAG 2.1: focus trap en modales, skip-navigation, aria-live, roles ARIA.

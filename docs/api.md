@@ -102,11 +102,11 @@ GET /data/2.5/air_pollution?lat={lat}&lon={lon}&appid={appId}
 
 | AQI | Label |
 |-----|-------|
-| 1 | Excellent |
-| 2 | Good |
-| 3 | Moderate |
-| 4 | Poor |
-| 5 | Very Poor |
+| 1 | Excelente |
+| 2 | Buena |
+| 3 | Moderada |
+| 4 | Mala |
+| 5 | Muy mala |
 
 ## Transformación de Datos
 
@@ -117,7 +117,7 @@ Las respuestas crudas se transforman en `ProcessedWeather` dentro de `fetchWeath
 | Temperatura °C (ya en métrico) | `Math.round(temp)` | `formatTemperature()` |
 | Viento m/s→km/h | `Math.round(speed * 3.6)` | inline |
 | Hora Unix→`HH:MM` (hora local de la ciudad) | `new Date((ts + timezone) * 1000)` + getters UTC | `formatTime()` |
-| Día Unix→`MON` (hora local de la ciudad) | `days[date.getUTCDay()]` | `getDayName()` |
+| Día Unix→`LUN` (hora local de la ciudad) | `days[date.getUTCDay()]` | `getDayName()` |
 | AQI num→label | switch 1-5 | `getAqiLabel()` |
 
 ### Pronóstico horario
@@ -170,11 +170,15 @@ Si el usuario busca "Madrid" y luego "Tokio" rápidamente, el request de "Madrid
 
 | Error | Causa | Mensaje UI |
 |-------|-------|------------|
-| Ciudad no encontrada | Geocoding: array vacío | "Ciudad No Encontrada. Intente de nuevo." |
+| Ciudad no encontrada | Geocoding: array vacío o HTTP 404 | "Ciudad no encontrada. Intenta de nuevo." |
 | API key faltante | `getAppId()` falla | Error throw: "Falta la variable de entorno..." |
 | Formato inválido | Zod parse falla | "La respuesta del servidor no tiene un formato válido" |
-| Red / timeout | Axios error | Mensaje del error |
-| Geolocalización denegada | Permiso rechazado | "Permiso de ubicación denegado o no disponible." |
+| Sin conexión | Axios error sin respuesta | "No se pudo conectar con el servicio del clima. Revisa tu conexión a internet." |
+| API key inválida | HTTP 401 | "La API key de OpenWeatherMap no es válida o aún no está activa." |
+| Límite de consultas | HTTP 429 | "Se alcanzó el límite de consultas a la API. Intenta de nuevo en unos minutos." |
+| Servicio caído | HTTP 5xx | "El servicio del clima no está disponible en este momento. Intenta más tarde." |
+| Geolocalización denegada | Permiso rechazado | "Permiso de ubicación denegado. Actívalo en tu navegador para usar esta función." |
+| Ubicación no disponible | Timeout (10 s) o posición no disponible | "No se pudo determinar tu ubicación. Intenta de nuevo." |
 | Geolocalización no soportada | `navigator.geolocation` undefined | "La geolocalización no es soportada por tu navegador." |
 | Request cancelado | `AbortController` | Silencioso (no muestra error) |
 

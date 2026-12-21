@@ -19,7 +19,7 @@ export const formatTime = (timestamp: number, tzOffset = 0): string => {
 
 export const getDayName = (timestamp: number, tzOffset = 0): string => {
   const date = toCityDate(timestamp, tzOffset);
-  const days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const days = ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"];
   return days[date.getUTCDay()];
 };
 
@@ -31,16 +31,16 @@ export const getCityDateKey = (timestamp: number, tzOffset = 0): string => {
 export const getAqiLabel = (aqi: number): string => {
   switch (aqi) {
     case 1:
-      return "Excellent";
+      return "Excelente";
     case 2:
-      return "Good";
+      return "Buena";
     case 3:
-      return "Moderate";
+      return "Moderada";
     case 4:
-      return "Poor";
+      return "Mala";
     case 5:
-      return "Very Poor";
+      return "Muy mala";
     default:
-      return "Unknown";
+      return "Desconocida";
   }
 };

@@ -218,8 +218,12 @@ const fetchWeatherDetails = async (
 
   const todayStr = getCityDateKey(Math.floor(Date.now() / 1000), tz);
 
+  // Skip today and partial days at the end of the 5-day window: with fewer than
+  // 4 three-hour slots (half a day) the min/max range would be misleading.
+  const MIN_SLOTS_PER_DAY = 4;
+
   const daily = Object.entries(dailyMap)
-    .filter(([dateStr]) => dateStr !== todayStr)
+    .filter(([dateStr, items]) => dateStr !== todayStr && items.length >= MIN_SLOTS_PER_DAY)
     .slice(0, 5)
     .map(([dateStr, items]) => {
       const temp_min = Math.min(...items.map((i) => i.main.temp_min));

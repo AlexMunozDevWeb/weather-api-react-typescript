@@ -75,7 +75,7 @@ export type HourlyForecast = {
 };
 
 export type DailyForecast = {
-  dayName: string; // e.g. "MON"
+  dayName: string; // e.g. "LUN"
   temp_min: number; // Celsius
   temp_max: number; // Celsius
   icon: string;
