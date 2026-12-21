@@ -8,64 +8,8 @@ export type Country = {
   name: string;
 };
 
-// Current Weather API Raw Data Structure
-export type WeatherRaw = {
-  name: string;
-  dt: number;
-  timezone: number; // Shift from UTC in seconds
-  visibility?: number; // Meters, max 10000
-  main: {
-    temp: number;
-    feels_like: number;
-    temp_min: number;
-    temp_max: number;
-    pressure: number;
-    humidity: number;
-  };
-  wind: {
-    speed: number;
-  };
-  clouds: {
-    all: number;
-  };
-  sys: {
-    country: string;
-    sunrise: number;
-    sunset: number;
-  };
-  weather: Array<{
-    main: string;
-    description: string;
-    icon: string;
-  }>;
-};
-
-// 5-Day/3-Hour Forecast API Raw Structure
-export type ForecastRaw = {
-  list: Array<{
-    dt: number;
-    dt_txt: string;
-    main: {
-      temp: number;
-      temp_min: number;
-      temp_max: number;
-    };
-    weather: Array<{
-      main: string;
-      description: string;
-      icon: string;
-    }>;
-  }>;
-};
-
-// Air Pollution Raw Structure
-export type AirPollutionRaw = {
-  list: Array<{
-    main: {
-      aqi: number; // 1 = Good, 2 = Fair, 3 = Moderate, 4 = Poor, 5 = Very Poor
-    };
-  }>;
-};
+// Raw API response shapes are not duplicated here: they are inferred from the
+// Zod schemas in src/store/useWeatherStore.ts (z.infer), the single source of truth.
 
 // Application Processed Types
 export type HourlyForecast = {

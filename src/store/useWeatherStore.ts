@@ -318,11 +318,12 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
     return null;
   };
 
-  // Shared failure handling for city searches: ignores superseded requests
+  // Shared failure handling for city searches: ignores superseded requests.
+  // The previously shown weather is kept, so a failed search never blanks the page.
   const fail = (err: unknown, controller: AbortController): string | null => {
     if (axios.isCancel(err) || isStale(controller)) return null;
     const state = resolveError(err);
-    set({ ...state, weather: null, loading: false });
+    set({ ...state, loading: false });
     return messageFor(state);
   };
 
@@ -346,7 +347,14 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
       localStorage.setItem("skycast-theme", nextTheme);
     },
 
-    setSearchOpen: (isSearchOpen) => set({ isSearchOpen }),
+    // Closing the search modal dismisses a search error already shown inside it,
+    // as long as there is previous weather to fall back to.
+    setSearchOpen: (isSearchOpen) =>
+      set(
+        !isSearchOpen && get().weather
+          ? { isSearchOpen, error: null, notFound: false }
+          : { isSearchOpen }
+      ),
 
     fetchWeather: async (search) => {
       const controller = startRequest();
@@ -364,7 +372,7 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
         const place = toGeoPlaces(data)[0];
         if (!place) {
           if (isStale(controller)) return null;
-          set({ notFound: true, error: null, weather: null, loading: false });
+          set({ notFound: true, error: null, loading: false });
           return NOT_FOUND_MESSAGE;
         }
 

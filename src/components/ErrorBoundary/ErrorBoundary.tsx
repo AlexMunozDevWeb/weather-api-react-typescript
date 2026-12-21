@@ -1,5 +1,6 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import styles from "./ErrorBoundary.module.css";
 
 type ErrorBoundaryProps = {
   children: ReactNode;
@@ -20,6 +21,12 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     return { hasError: true, error };
   }
 
+  // Log the error and the component stack so render crashes can be diagnosed
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("[SkyCast] Error de render no controlado:", error, info.componentStack);
+  }
+
+  // Re-render the app without reloading: useful for transient errors
   handleReset = () => {
     this.setState({ hasError: false, error: null });
   };
@@ -27,56 +34,20 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "100vh",
-          padding: "32px",
-          textAlign: "center",
-          fontFamily: "'Geist', sans-serif",
-          backgroundColor: "var(--bg-app, #121414)",
-          color: "var(--on-surface, #e3e2e2)",
-        }}>
-          <AlertTriangle size={48} style={{ color: "#fbbf24", marginBottom: "16px" }} />
-          <h2 style={{ fontSize: "2.4rem", marginBottom: "8px" }}>Algo salió mal</h2>
-          <p style={{ fontSize: "1.4rem", color: "var(--on-surface-variant, #c4c7c7)", marginBottom: "24px", maxWidth: "480px" }}>
-            Ha ocurrido un error inesperado. Por favor, recarga la página.
+        <div className={styles.container} role="alert">
+          <AlertTriangle size={48} className={styles.icon} />
+          <h2 className={styles.title}>Algo salió mal</h2>
+          <p className={styles.text}>
+            Ha ocurrido un error inesperado. Puedes intentarlo de nuevo o recargar la página.
           </p>
-          <button
-            onClick={() => window.location.reload()}
-            style={{
-              padding: "12px 24px",
-              backgroundColor: "var(--primary, #e11d48)",
-              color: "#fff",
-              border: "none",
-              borderRadius: "8px",
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: "1.3rem",
-              fontWeight: 700,
-              cursor: "pointer",
-              marginRight: "12px",
-            }}
-          >
-            Recargar página
-          </button>
-          <button
-            onClick={this.handleReset}
-            style={{
-              padding: "12px 24px",
-              backgroundColor: "transparent",
-              color: "var(--on-surface, #e3e2e2)",
-              border: "1px solid var(--border-color, #262626)",
-              borderRadius: "8px",
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: "1.3rem",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
-          >
-            Intentar de nuevo
-          </button>
+          <div className={styles.actions}>
+            <button className={styles.primaryBtn} onClick={() => window.location.reload()}>
+              Recargar página
+            </button>
+            <button className={styles.secondaryBtn} onClick={this.handleReset}>
+              Intentar de nuevo
+            </button>
+          </div>
         </div>
       );
     }

@@ -90,7 +90,7 @@ npm run build
 |---------------|---------------|
 | Skip navigation | `<a href="#main-content">` oculto, visible al focus |
 | Focus trap en modal | Tab cicla, Escape cierra, foco restaurado |
-| aria-live | `<main>` y Dashboard grid anuncian cambios |
+| role="status" | Región oculta que anuncia carga y ciudad mostrada; `aria-busy` en `<main>` |
 | role="alert" | Mensajes de error |
 | role="dialog" | Modal de búsqueda con aria-modal |
 | lang="es" | `index.html` (<html lang="es">) |
@@ -136,6 +136,5 @@ npm run lint
 | "Falta la variable de entorno VITE_API_KEY_WEATHER_APP" | Crear `.env` con `VITE_API_KEY_WEATHER_APP=tu_key` |
 | Build falla tipos | `npx tsc -b --noEmit` para ver errores |
 | API 401 Unauthorized | Verificar API key válida y activa |
-| CSS no aplica | Verificar `@tailwindcss/vite` en `vite.config.ts` |
 | Tema no persiste | Verificar `localStorage` key `skycast-theme` |
 | Mapa del radar vacío o gris | Revisar en la pestaña Network que las teselas de `tile.openstreetmap.org` y `tile.openweathermap.org` respondan 200 (una CSP o un bloqueador puede impedirlo) |

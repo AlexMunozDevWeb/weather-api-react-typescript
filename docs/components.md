@@ -6,7 +6,8 @@
 App
 ├─ Header
 ├─ Form (modal overlay, focus trap, sugerencias de ciudad)
-├─ <main> (aria-live="polite")
+├─ <p role="status"> (oculto, anuncios para lectores de pantalla)
+├─ <main> (aria-busy durante la carga)
 │  ├─ Spinner
 │  ├─ Alert
 │  └─ Dashboard (bento grid)
@@ -27,7 +28,7 @@ App
 **Archivo:** `src/components/ErrorBoundary/ErrorBoundary.tsx`
 **Tipo:** Class component (requerido por React para `getDerivedStateFromError`)
 
-Captura errores de render y muestra UI de fallback con opciones "Recargar página" y "Intentar de nuevo". Envuelve toda la app en `main.tsx`.
+Captura errores de render y muestra UI de fallback (`role="alert"`) con opciones "Recargar página" y "Intentar de nuevo". Registra el error y la pila de componentes en consola con `componentDidCatch`. Estilos en `ErrorBoundary.module.css`. Envuelve toda la app en `main.tsx`.
 
 ---
 
@@ -43,15 +44,15 @@ Componente raíz. Orquesta layout general.
 
 **Accesibilidad:**
 - Skip-nav link (`<a href="#main-content">`).
-- `aria-live="polite"` en `<main>` para anunciar cambios dinámicos.
-- `role="alert"` en mensajes de error.
+- Región `role="status"` oculta visualmente que anuncia "Cargando el clima…" / "Mostrando el clima de …"; `aria-busy` en `<main>` durante la carga.
+- `role="alert"` en mensajes de error (lo aporta el componente `Alert`).
 - `aria-label` en la navegación.
 
 **Lógica de error:**
 ```typescript
 const errorMessage = error || (notFound ? "Ciudad no encontrada. Intenta de nuevo." : null);
 ```
-Separa el caso "ciudad no encontrada" de errores de red.
+Separa el caso "ciudad no encontrada" de errores de red. Si una búsqueda falla, se conserva el clima que ya se mostraba; al cerrar el modal de búsqueda se descarta el error (ya se mostró dentro del modal) siempre que haya clima previo.
 
 ---
 
