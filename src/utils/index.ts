@@ -57,3 +57,61 @@ export const getAqiLabel = (aqi: number): string => {
       return "Desconocida";
   }
 };
+
+const WIND_DIRECTIONS = [
+  { short: "N", name: "norte" },
+  { short: "NE", name: "noreste" },
+  { short: "E", name: "este" },
+  { short: "SE", name: "sureste" },
+  { short: "S", name: "sur" },
+  { short: "SO", name: "suroeste" },
+  { short: "O", name: "oeste" },
+  { short: "NO", name: "noroeste" },
+] as const;
+
+// Grados meteorológicos (de dónde sopla el viento) → punto cardinal en español
+export const getWindDirection = (deg: number): { short: string; name: string } => {
+  const normalized = ((deg % 360) + 360) % 360;
+  return WIND_DIRECTIONS[Math.round(normalized / 45) % 8];
+};
+
+const cityDateFormatter = new Intl.DateTimeFormat("es", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+// Fecha actual en la ciudad, p. ej. "lunes, 21 de diciembre"
+export const formatCityDate = (tzOffset: number, nowMs: number = Date.now()): string => {
+  return cityDateFormatter.format(new Date(nowMs + tzOffset * 1000));
+};
+
+export type WeatherScene = "clear" | "partly" | "clouds" | "rain" | "storm" | "snow" | "mist";
+
+// Código de icono de OpenWeatherMap ("01d", "10n"…) → escena visual del fondo
+export const getWeatherScene = (iconCode: string): { scene: WeatherScene; isDay: boolean } => {
+  const scenes: Record<string, WeatherScene> = {
+    "01": "clear",
+    "02": "partly",
+    "03": "clouds",
+    "04": "clouds",
+    "09": "rain",
+    "10": "rain",
+    "11": "storm",
+    "13": "snow",
+    "50": "mist",
+  };
+  return { scene: scenes[iconCode.slice(0, 2)] ?? "clear", isDay: !iconCode.endsWith("n") };
+};
+
+const regionNames = new Intl.DisplayNames(["es"], { type: "region" });
+
+// Código ISO 3166 ("ES") → nombre del país en español ("España")
+export const getCountryName = (code: string): string => {
+  try {
+    return regionNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
+};

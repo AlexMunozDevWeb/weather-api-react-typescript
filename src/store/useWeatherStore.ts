@@ -1,7 +1,13 @@
 import { create } from "zustand";
 import axios from "axios";
 import { z } from "zod";
-import type { SearchType, ProcessedWeather, GeoPlace, TemperatureUnit } from "../types";
+import type {
+  SearchType,
+  ProcessedWeather,
+  GeoPlace,
+  TemperatureUnit,
+  ThemePreference,
+} from "../types";
 import {
   formatTime,
   isSamePlace,
@@ -37,6 +43,7 @@ const WeatherSchema = z.object({
   }),
   wind: z.object({
     speed: z.number(),
+    deg: z.number().optional(), // dirección de la que sopla, en grados
   }),
   clouds: z.object({
     all: z.number(),
@@ -58,6 +65,7 @@ const WeatherSchema = z.object({
 const ForecastItemSchema = z.object({
   dt: z.number(),
   dt_txt: z.string(),
+  pop: z.number().optional(), // probabilidad de precipitación, 0–1
   main: z.object({
     temp: z.number(),
     temp_min: z.number(),
@@ -210,16 +218,15 @@ interface WeatherStore {
   notFound: boolean;
   error: string | null;
   isSearchOpen: boolean;
-  theme: "crimson" | "elite";
+  theme: ThemePreference;
   suggestions: GeoPlace[];
   currentPlace: GeoPlace | null; // place of the weather on screen, for refresh/favorites
   refreshing: boolean; // manual refresh in progress (the dashboard stays visible)
   favorites: GeoPlace[];
   unit: TemperatureUnit;
 
-  setTheme: (theme: "crimson" | "elite") => void;
-  toggleTheme: () => void;
-  toggleUnit: () => void;
+  setTheme: (theme: ThemePreference) => void;
+  setUnit: (unit: TemperatureUnit) => void;
   setSearchOpen: (isOpen: boolean) => void;
 
   // Last viewed place if there is one, otherwise the default city
@@ -252,6 +259,17 @@ const startRequest = (): AbortController => {
 
 const isStale = (controller: AbortController) =>
   controller.signal.aborted || controller !== activeController;
+
+// API probability (0–1, may be missing) → whole percentage
+const toPercent = (pop: number | undefined): number => Math.round((pop ?? 0) * 100);
+
+const THEMES: readonly ThemePreference[] = ["light", "dark", "system"];
+
+// Older versions stored "crimson"/"elite": anything unknown follows the system
+const readTheme = (): ThemePreference => {
+  const stored = readText(THEME_KEY);
+  return THEMES.find((t) => t === stored) ?? "system";
+};
 
 const fetchWeatherDetails = async (
   lat: number,
@@ -290,6 +308,7 @@ const fetchWeatherDetails = async (
     temp: item.main.temp,
     icon: item.weather[0]?.icon || "01d",
     description: item.weather[0]?.description || "Clima",
+    pop: toPercent(item.pop),
   }));
 
   // Process daily forecast, grouping by the city's local date
@@ -303,6 +322,19 @@ const fetchWeatherDetails = async (
   });
 
   const todayStr = getCityDateKey(Math.floor(Date.now() / 1000), tz);
+
+  // Today's range: the current observation plus the forecast slots left today
+  const todayItems = dailyMap[todayStr] ?? [];
+  const todayMin = Math.min(
+    wData.main.temp,
+    wData.main.temp_min,
+    ...todayItems.map((i) => i.main.temp_min)
+  );
+  const todayMax = Math.max(
+    wData.main.temp,
+    wData.main.temp_max,
+    ...todayItems.map((i) => i.main.temp_max)
+  );
 
   // Skip today and partial days at the end of the 5-day window: with fewer than
   // 4 three-hour slots (half a day) the min/max range would be misleading.
@@ -322,6 +354,7 @@ const fetchWeatherDetails = async (
         temp_max,
         icon: midItem.weather[0]?.icon || "01d",
         description: midItem.weather[0]?.description || "Clima",
+        pop: Math.max(...items.map((i) => toPercent(i.pop))),
         dateStr,
       };
     });
@@ -333,13 +366,14 @@ const fetchWeatherDetails = async (
     countryCode: countryCode || wData.sys.country,
     lat,
     lon,
+    timezone: tz,
     details: {
       sunrise: formatTime(wData.sys.sunrise, tz),
       sunset: formatTime(wData.sys.sunset, tz),
       visibilityKm:
         wData.visibility !== undefined ? Math.round(wData.visibility / 100) / 10 : null,
-      tempMin: wData.main.temp_min,
-      tempMax: wData.main.temp_max,
+      tempMin: todayMin,
+      tempMax: todayMax,
     },
     temp: wData.main.temp,
     feels_like: wData.main.feels_like,
@@ -347,6 +381,7 @@ const fetchWeatherDetails = async (
     icon: wData.weather[0]?.icon || "01d",
     humidity: wData.main.humidity,
     windSpeed: Math.round(wData.wind.speed * 3.6),
+    windDeg: wData.wind.deg ?? null,
     clouds: wData.clouds.all,
     pressure: wData.main.pressure,
     airQuality: {
@@ -410,7 +445,7 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
     notFound: false,
     error: null,
     isSearchOpen: false,
-    theme: readText(THEME_KEY) === "elite" ? "elite" : "crimson",
+    theme: readTheme(),
     suggestions: [],
     currentPlace: null,
     refreshing: false,
@@ -422,16 +457,9 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
       writeText(THEME_KEY, theme);
     },
 
-    toggleTheme: () => {
-      const nextTheme = get().theme === "crimson" ? "elite" : "crimson";
-      set({ theme: nextTheme });
-      writeText(THEME_KEY, nextTheme);
-    },
-
-    toggleUnit: () => {
-      const nextUnit = get().unit === "C" ? "F" : "C";
-      set({ unit: nextUnit });
-      writeText(UNIT_KEY, nextUnit);
+    setUnit: (unit) => {
+      set({ unit });
+      writeText(UNIT_KEY, unit);
     },
 
     loadInitialWeather: () => {

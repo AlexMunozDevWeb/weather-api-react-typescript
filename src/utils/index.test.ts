@@ -7,6 +7,10 @@ import {
   getAqiLabel,
   isSamePlace,
   formatLocalClock,
+  getWindDirection,
+  formatCityDate,
+  getWeatherScene,
+  getCountryName,
 } from "./index";
 
 // 2023-11-14T22:13:20Z, a Tuesday
@@ -77,5 +81,43 @@ describe("isSamePlace", () => {
 describe("formatLocalClock", () => {
   it("formats a timestamp as HH:MM", () => {
     expect(formatLocalClock(Date.UTC(2026, 11, 21, 10, 5))).toMatch(/^\d{2}:\d{2}$/);
+  });
+});
+
+describe("getWindDirection", () => {
+  it("maps degrees to Spanish compass points", () => {
+    expect(getWindDirection(0)).toEqual({ short: "N", name: "norte" });
+    expect(getWindDirection(225)).toEqual({ short: "SO", name: "suroeste" });
+    expect(getWindDirection(270)).toEqual({ short: "O", name: "oeste" });
+    expect(getWindDirection(338)).toEqual({ short: "N", name: "norte" }); // rounds to nearest
+    expect(getWindDirection(-45)).toEqual({ short: "NO", name: "noroeste" });
+  });
+});
+
+describe("formatCityDate", () => {
+  it("uses the city's date, not the user's", () => {
+    // TS is Tuesday 22:13 UTC: already Wednesday in Tokyo (UTC+9)
+    expect(formatCityDate(0, TS * 1000)).toBe("martes, 14 de noviembre");
+    expect(formatCityDate(32400, TS * 1000)).toBe("miércoles, 15 de noviembre");
+  });
+});
+
+describe("getWeatherScene", () => {
+  it("maps OpenWeatherMap icon codes to a scene and time of day", () => {
+    expect(getWeatherScene("01d")).toEqual({ scene: "clear", isDay: true });
+    expect(getWeatherScene("04n")).toEqual({ scene: "clouds", isDay: false });
+    expect(getWeatherScene("10d").scene).toBe("rain");
+    expect(getWeatherScene("11n").scene).toBe("storm");
+    expect(getWeatherScene("13d").scene).toBe("snow");
+    expect(getWeatherScene("50d").scene).toBe("mist");
+    expect(getWeatherScene("??").scene).toBe("clear");
+  });
+});
+
+describe("getCountryName", () => {
+  it("returns the Spanish country name, or the code if unknown", () => {
+    expect(getCountryName("ES")).toBe("España");
+    expect(getCountryName("JP")).toBe("Japón");
+    expect(getCountryName("??")).toBe("??");
   });
 });

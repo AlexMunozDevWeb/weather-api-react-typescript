@@ -4,22 +4,23 @@
 
 ```
 App
-├─ Header
-├─ Form (modal overlay, focus trap, sugerencias de ciudad)
+├─ Header (marca, buscador y ubicación en escritorio, °C/°F, tema)
+├─ Form (búsqueda: hoja inferior en móvil, diálogo en escritorio)
 ├─ <p role="status"> (oculto, anuncios para lectores de pantalla)
 ├─ <main> (aria-busy durante la carga)
-│  ├─ Spinner
-│  ├─ Alert
-│  └─ Dashboard (bento grid)
-│     ├─ Hero Card (inline)
-│     ├─ Metrics Card (inline)
-│     ├─ Detailed Metrics (inline, se despliega desde Metrics Card)
-│     ├─ Hourly Forecast (inline)
-│     ├─ Radar (componente, teselas OSM + OpenWeatherMap)
-│     └─ Daily Outlook (inline)
-├─ BottomNav (inline, solo móvil)
-└─ FAB Button (inline)
+│  ├─ Skeleton (carga)
+│  ├─ Alert (error con clima ya visible)
+│  ├─ EmptyState (error sin clima que mostrar)
+│  └─ Dashboard (solo layout)
+│     ├─ CurrentWeather (tarjeta atmosférica)
+│     ├─ Conditions (8 indicadores)
+│     ├─ HourlyStrip (24 h)
+│     ├─ DailyOutlook (próximos días)
+│     └─ Radar (teselas OSM + OpenWeatherMap)
+└─ BottomNav (inline, solo móvil)
 ```
+
+`WeatherIcon` lo comparten CurrentWeather, HourlyStrip y DailyOutlook.
 
 ---
 
@@ -36,23 +37,25 @@ Captura errores de render y muestra UI de fallback (`role="alert"`) con opciones
 
 **Archivo:** `src/App.tsx`
 
-Componente raíz. Orquesta layout general.
+Componente raíz. Orquesta el layout y los estados de la página.
 
 **Efectos:**
-1. Sincroniza `document.body.className` con el tema activo.
+1. Aplica el tema: `document.documentElement.dataset.theme = "light" | "dark"`, o lo quita con `"system"`.
 2. Al montar llama `loadInitialWeather()`: recarga la última ciudad vista o, la primera vez, Madrid.
+3. Atajo de teclado `/` para abrir el buscador (salvo si se está escribiendo).
+
+**Estados de `<main>`:** `Skeleton` mientras carga · `Alert` sobre el dashboard si hay error y clima previo · `EmptyState` si hay error sin clima · `Dashboard`.
 
 **Accesibilidad:**
 - Skip-nav link (`<a href="#main-content">`).
 - Región `role="status"` oculta visualmente que anuncia "Cargando el clima…" / "Mostrando el clima de …"; `aria-busy` en `<main>` durante la carga.
-- `role="alert"` en mensajes de error (lo aporta el componente `Alert`).
-- `aria-label` en la navegación.
+- `role="alert"` en mensajes de error.
 
 **Lógica de error:**
 ```typescript
 const errorMessage = error || (notFound ? "Ciudad no encontrada. Intenta de nuevo." : null);
 ```
-Separa el caso "ciudad no encontrada" de errores de red. Si una búsqueda falla, se conserva el clima que ya se mostraba; al cerrar el modal de búsqueda se descarta el error (ya se mostró dentro del modal) siempre que haya clima previo.
+Si una búsqueda falla, se conserva el clima que ya se mostraba; al cerrar el buscador se descarta el error (ya se mostró dentro) siempre que haya clima previo.
 
 ---
 
@@ -60,24 +63,18 @@ Separa el caso "ciudad no encontrada" de errores de red. Si una búsqueda falla,
 
 **Archivo:** `src/components/Header/Header.tsx`
 
-Barra de navegación superior fija con glassmorphism (`backdrop-filter: blur`).
-
-**Props:**
+Barra superior fija y translúcida.
 
 | Prop | Tipo | Descripción |
 |------|------|-------------|
-| `onSearchClick` | `() => void` | Abre modal de búsqueda |
-| `activeTheme` | `"crimson" \| "elite"` | Tema activo |
-| `onToggleTheme` | `() => void` | Alterna tema |
-| `unit` | `"C" \| "F"` | Unidad de temperatura activa |
-| `onToggleUnit` | `() => void` | Alterna °C / °F |
+| `onSearchClick` | `() => void` | Abre el buscador |
+| `onLocate` | `() => void` | Clima de la ubicación actual |
+| `theme` | `ThemePreference` | `"light" \| "dark" \| "system"` |
+| `onThemeChange` | `(theme) => void` | Cambia el tema |
+| `unit` | `"C" \| "F"` | Unidad activa |
+| `onUnitChange` | `(unit) => void` | Cambia la unidad |
 
-**Elementos:**
-- Botón búsqueda (`Search` icon)
-- Logo "SKYCAST"
-- Links PRONÓSTICO/RADAR (ocultos en móvil)
-- Botón °C / °F (`aria-label` describe la unidad actual y la siguiente)
-- Toggle de tema con icono contextual (`Flame` / `Compass`) y etiqueta CARMESÍ / AZUL ÉLITE
+**Elementos:** marca SkyCast (enlace al contenido) · en escritorio, campo "Buscar una ciudad…" con la pista `/` y botón de ubicación · controles segmentados °C | °F y Claro | Oscuro | Sistema (`role="group"` con botones `aria-pressed`).
 
 ---
 
@@ -85,7 +82,7 @@ Barra de navegación superior fija con glassmorphism (`backdrop-filter: blur`).
 
 **Archivo:** `src/components/Form/Form.tsx`
 
-Modal overlay para búsqueda de ciudad.
+Buscador: hoja inferior en móvil y diálogo centrado desde 640 px.
 
 **Props:**
 
@@ -94,6 +91,7 @@ Modal overlay para búsqueda de ciudad.
 | `isOpen` | `boolean` | Visibilidad |
 | `onClose` | `() => void` | Cierra modal |
 | `fetchWeather` | `(search: SearchType) => Promise<string \| null>` | Función del store; resuelve `null` si tuvo éxito o el mensaje de error |
+| `onLocate` | `() => void` | Cierra el buscador y pide el clima de la ubicación actual |
 
 **Estado local:**
 
@@ -101,12 +99,14 @@ Modal overlay para búsqueda de ciudad.
 |-------|------|-------------|
 | `search` | `SearchType` | `{ city, country }` |
 | `alert` | `string` | Mensaje de validación |
-| `isSubmitting` | `boolean` | Spinner de carga del botón |
+| `isSubmitting` | `boolean` | Búsqueda en curso (botón "Buscando…") |
 | `activeIndex` | `number` | Sugerencia resaltada con el teclado (-1 = ninguna) |
 
 **Del store (selectores):** `suggestions`, `fetchSuggestions`, `clearSuggestions`, `fetchWeatherForPlace`, `favorites`, `removeFavorite`.
 
-**Favoritos:** si hay ciudades guardadas, aparecen como botones sobre el campo de ciudad. Un clic carga esa ciudad; la × la quita de favoritos.
+**Orden:** campo de ciudad (con sugerencias debajo, dentro del flujo para que la hoja no las recorte) → "Usar mi ubicación actual" → favoritos → país (opcional) → "Ver el clima".
+
+**Favoritos:** si hay ciudades guardadas, aparecen como chips. Un clic carga esa ciudad; la × la quita de favoritos.
 
 **Sugerencias de ciudad:**
 - Mientras se escribe (mín. 2 caracteres, debounce de 350 ms) se consultan hasta 5 ciudades al geocoding.
@@ -121,7 +121,7 @@ Modal overlay para búsqueda de ciudad.
 - **Escape** cierra el modal.
 - **Restaura foco** al elemento que abrió el modal.
 - Bloquea scroll del body (`overflow: hidden`).
-- Auto-focus al input de ciudad al abrir.
+- Al abrir, foco en el campo de ciudad con la búsqueda anterior seleccionada (escribir la reemplaza).
 
 **Validación:**
 - Solo la ciudad es obligatoria; el país es un filtro opcional ("Cualquier país").
@@ -137,119 +137,127 @@ Modal overlay para búsqueda de ciudad.
 
 **Archivo:** `src/components/Dashboard/Dashboard.tsx`
 
-Panel principal con layout bento grid. 5 secciones renderizadas inline.
+Solo coloca los paneles en una rejilla con `grid-template-areas`; cada panel tiene su propio componente y CSS Module.
 
-**Props:**
+| Ancho | Distribución |
+|-------|--------------|
+| `< 768px` | Una columna: actual → condiciones → horas → días → radar |
+| `768–1099px` | Actual y condiciones a ancho completo (indicadores en 4 columnas); días y radar lado a lado |
+| `≥ 1100px` | Actual (1,75 fr) + condiciones (1 fr); horas a ancho completo; radar + días |
 
-| Prop | Tipo | Descripción |
-|------|------|-------------|
-| `weather` | `ProcessedWeather` | Datos a renderizar |
-| `unit` | `"C" \| "F"` | Todas las temperaturas se muestran con `formatTemperature(c, unit)` |
-| `isFavorite` | `boolean` | Si la ciudad mostrada está en favoritos |
-| `onToggleFavorite` | `() => void` | Añade o quita la ciudad de favoritos |
-| `isRefreshing` | `boolean` | Actualización manual en curso |
-| `onRefresh` | `() => void` | Vuelve a descargar el clima de la ciudad actual |
-
-### Secciones
-
-#### 1. Hero Card
-- Ciudad, país, descripción, temp actual, sensación térmica, ícono.
-- Botón de favorito (estrella, `aria-pressed`), botón de actualizar y "Actualizado HH:MM" (hora local del usuario).
-- Al actualizar, el dashboard sigue visible (no pasa por el spinner) y el icono gira.
-- Acento de color 4px con glow.
-- Grid: `span 8` desktop / `span 12` móvil.
-
-#### 2. Metrics Card
-- Calidad del aire (pulsante coloreado por AQI), Humedad, Viento, Presión.
-- Botón "MÉTRICAS DETALLADAS" (`aria-expanded`) que despliega la sección 2b.
-- Grid: `span 4` desktop / `span 12` móvil.
-
-#### 2b. Métricas detalladas
-- Amanecer, atardecer (hora local de la ciudad), visibilidad, nubosidad y mín./máx. de la observación actual.
-- Lista de definiciones (`<dl>`) en una tarjeta de ancho completo.
-- Grid: `span 12`.
-
-#### 3. Hourly Forecast
-- Timeline horizontal scrolleable, 8 items (24h). Primer item: "AHORA".
-- Grid: `span 12`.
-
-#### 4. Radar
-- Componente propio: `src/components/Radar/Radar.tsx` (props `lat`, `lon`, `cityName`).
-- Mapa real centrado en la ciudad: cuadrícula de 5×3 teselas de 256 px en proyección Web Mercator, sin librerías de mapas.
-- Mapa base: teselas de OpenStreetMap, oscurecidas con un filtro CSS para encajar en ambos temas.
-- Capa meteorológica de OpenWeatherMap (`precipitation_new` o `clouds_new`) con la misma API key.
-- Controles: zoom (3–10) y cambio de capa precipitación ↔ nubes.
-- Muestra la atribución obligatoria de OpenStreetMap y OpenWeather.
-- Grid: `span 6` desktop / `span 12` móvil.
-
-#### 5. Daily Outlook
-- Lista vertical: día, ícono, temp_max, temp_min.
-- Solo incluye días con al menos 4 tramos de 3 h (medio día) de datos; el título muestra el número real de días ("PRÓXIMOS N DÍAS").
-- Grid: `span 6` desktop / `span 12` móvil.
-
-**Funciones auxiliares (fuera del componente):**
-- `getWeatherIcon(iconCode, size)` — mapea códigos OpenWeatherMap a iconos Lucide.
-- `getAqiClass(aqi, styles)` — retorna clase CSS según valor AQI.
+**Props:** `weather`, `unit`, `isFavorite`, `onToggleFavorite`, `isRefreshing`, `onRefresh` (las reenvía a los paneles).
 
 ---
 
-## Spinner
+## CurrentWeather
 
-**Archivo:** `src/components/Spinner/Spinner.tsx`
+**Archivo:** `src/components/CurrentWeather/CurrentWeather.tsx`
 
-Indicador de carga con doble anillo animado. Texto: "Actualizando atmósfera...".
+Tarjeta principal. Su fondo (`data-scene` + `data-daytime`) cambia según el icono de OpenWeatherMap (`getWeatherScene`): despejado, parcial, nubes, lluvia, tormenta, nieve o niebla, de día o de noche. Lluvia y nieve añaden una capa animada; el sol/luna es un halo suave. Todas las animaciones se desactivan con `prefers-reduced-motion`.
+
+- Ciudad (`<h1>`), país en español y fecha local de la ciudad (`formatCityDate`).
+- Temperatura grande, icono, descripción, máx./mín. de hoy y "Actualizado a las HH:MM".
+- Botones de favorito (`aria-pressed`) y actualizar (el icono gira; el dashboard no se oculta).
+- El texto es siempre blanco: cada cielo y un degradado inferior mantienen el contraste.
+
+## Conditions
+
+**Archivo:** `src/components/Conditions/Conditions.tsx`
+
+Ocho indicadores en una lista de definiciones (`<dl>`), cada uno con una lectura breve:
+
+| Indicador | Lectura |
+|-----------|---------|
+| Sensación térmica | "Se siente más frío / más cálido / Similar a la real" (±2 °C) |
+| Humedad | Barra de 0–100 % |
+| Viento | km/h, flecha y punto cardinal (`getWindDirection`), "Del noroeste" |
+| Calidad del aire | Etiqueta, "n/5" y escala de 5 colores |
+| Presión | Baja (< 1009) / Normal / Alta (> 1022 hPa) |
+| Visibilidad | Excelente / Buena / Reducida / Muy reducida |
+| Nubosidad | Despejado / Parcial / Mayormente nublado / Cubierto |
+| Sol | Amanecer y atardecer en hora local de la ciudad |
+
+## HourlyStrip
+
+**Archivo:** `src/components/HourlyStrip/HourlyStrip.tsx`
+
+8 tramos de 3 h. "Ahora" resaltado; probabilidad de lluvia bajo cada hora (solo si ≥ 10 %). Un resumen responde a "¿lloverá?": la hora con más probabilidad si llega al 30 %, o "No se espera lluvia…". En pantallas estrechas se desplaza en horizontal con scroll-snap.
+
+## DailyOutlook
+
+**Archivo:** `src/components/DailyOutlook/DailyOutlook.tsx` · `id="forecast"`
+
+Una fila por día ("Mañana", "Mié"…): icono, probabilidad de lluvia (si ≥ 20 %), mínima, barra de rango y máxima. Todas las barras comparten la escala de la semana para compararlas de un vistazo. Solo incluye días con al menos 4 tramos de 3 h.
+
+## Radar
+
+**Archivo:** `src/components/Radar/Radar.tsx` · `id="radar"` · props `lat`, `lon`, `cityName`
+
+- Cuadrícula de 5×3 teselas de 256 px en Web Mercator, sin librerías de mapas.
+- Base de OpenStreetMap: desaturada en tema claro, invertida en oscuro.
+- Capa de OpenWeatherMap (`precipitation_new` o `clouds_new`) elegida con un control segmentado "Lluvia | Nubes".
+- Zoom 3–10 y atribución obligatoria visible.
+
+## WeatherIcon
+
+**Archivo:** `src/components/WeatherIcon/WeatherIcon.tsx` · props `code`, `size`, `className`, `strokeWidth`
+
+Código de OpenWeatherMap → icono Lucide (sol/luna, nubes, lluvia, tormenta, nieve, niebla). Es decorativo (`aria-hidden`): el texto de la condición siempre está al lado.
 
 ---
+
+## Skeleton
+
+**Archivo:** `src/components/Skeleton/Skeleton.tsx`
+
+Bloques con la forma del dashboard (mismas áreas de rejilla) y un brillo que los recorre. Se muestra durante la carga y antes de la primera petición. `aria-hidden`: el anuncio lo hace la región `role="status"`.
+
+## EmptyState
+
+**Archivo:** `src/components/EmptyState/EmptyState.tsx` · props `message`, `onSearch`, `onLocate`
+
+Cuando no hay ningún clima que mostrar (p. ej. falla la primera carga): mensaje y acciones "Buscar una ciudad" y "Usar mi ubicación".
 
 ## Alert
 
-**Archivo:** `src/components/Alert/Alert.tsx`
+**Archivo:** `src/components/Alert/Alert.tsx` · props `children`
 
-Mensaje de error con ícono `AlertCircle` y `role="alert"`.
-
-**Props:** `children: ReactNode`.
+Mensaje de error con `role="alert"` y color de error propio (distinto del color de acento).
 
 ---
 
 ## BottomNav (inline en App.tsx)
 
-Navegación inferior fija, solo visible en `< 768px`.
-
-- **Pronóstico** → `#forecast`
-- **Radar** → `#radar`
-- **Buscar** → abre modal
-
-## FAB Button (inline en App.tsx)
-
-Floating Action Button para geolocalización. Visible siempre.
+Solo en `< 768px`: **Ahora** (`#main-content`), **Pronóstico** (`#forecast`), **Radar** (`#radar`) y **Buscar** (abre el buscador). La geolocalización está en el buscador y, en escritorio, en el header.
 
 ---
 
 ## Estilos
 
-### CSS Custom Properties (`src/index.css`)
+### Tokens (`src/index.css`)
 
-| Variable | Crimson | Elite |
-|----------|---------|-------|
-| `--primary` | `#e11d48` | `#00a3ff` |
-| `--bg-app` | `#121414` | `#101223` |
-| `--surface` | `#171717` | `#181a2c` |
-| `--on-surface` | `#e3e2e2` | `#e0e0fa` |
-| `--rounded-card` | `0px` | `24px` |
-| `--rounded-element` | `0px` | `12px` |
+Cada token define su valor claro y oscuro con `light-dark()`. La página sigue la preferencia del sistema; `<html data-theme="light|dark">` fuerza uno.
 
-### Clases Tipográficas
+| Grupo | Tokens |
+|-------|--------|
+| Superficies | `--bg`, `--surface` (translúcida), `--surface-solid`, `--surface-muted`, `--surface-hover`, `--border`, `--border-strong` |
+| Texto | `--text`, `--text-muted`, `--text-subtle` (todos AA sobre `--surface-solid`) |
+| Estado | `--accent`, `--accent-soft`, `--on-accent`, `--danger`, `--danger-soft`, `--rain`, `--star` |
+| Datos | `--temp-cold/mild/warm`, `--aqi-1` … `--aqi-5` |
+| Forma | `--radius-xl/lg/md/sm/pill`, `--shadow-card`, `--shadow-pop`, `--ease`, `--header-height` |
 
-| Clase | Fuente | Uso |
-|-------|--------|-----|
-| `.font-headline` | Hanken Grotesk 600 | Títulos |
-| `.font-display` | Hanken Grotesk 700 | Display grande |
-| `.font-label-caps` | JetBrains Mono 500 | Labels uppercase |
-| `.font-code` | JetBrains Mono | Código |
+### Tipografía
+
+- `--font-display`: Hanken Grotesk (títulos, temperaturas y valores).
+- `--font-sans`: Geist (interfaz).
+- `.tabular`: números de ancho fijo para que horas y temperaturas no "bailen".
+- `.srOnly`: texto solo para lectores de pantalla.
 
 ### Breakpoints
 
 | Rango | Comportamiento |
 |-------|----------------|
-| `< 768px` | Layout apilado, bottom nav visible, nav horizontal oculta |
-| `≥ 768px` | Bento grid, bottom nav oculto, nav horizontal visible |
+| `< 768px` | Una columna, barra inferior, buscador como hoja inferior |
+| `≥ 640px` | Buscador como diálogo centrado |
+| `≥ 768px` | Header con buscador y botón de ubicación; sin barra inferior |
+| `≥ 1100px` | Rejilla de escritorio |

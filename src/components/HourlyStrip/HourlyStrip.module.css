@@ -1,0 +1,96 @@
+.card {
+  padding: 20px 0 16px;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 0 20px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.title {
+  font-size: 1.6rem;
+}
+
+.summary {
+  font-size: 1.4rem;
+  color: var(--text-muted);
+}
+
+/* Scrolls horizontally on small screens, spreads out on wide ones */
+/* position: relative makes the strip the containing block of the hidden
+   screen-reader texts, so they scroll with it instead of widening the page */
+.strip {
+  position: relative;
+  list-style: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(72px, 1fr);
+  gap: 4px;
+  padding: 12px 12px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.hour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 4px;
+  border-radius: var(--radius-lg);
+  scroll-snap-align: start;
+}
+
+.now {
+  background: var(--accent-soft);
+}
+
+.time {
+  font-size: 1.3rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.now .time {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.icon {
+  color: var(--text);
+}
+
+.temp {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.pop {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 16px;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--rain);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep the row height even when there is nothing to show */
+.pop[data-visible="false"] {
+  visibility: hidden;
+}

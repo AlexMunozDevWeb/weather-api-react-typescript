@@ -1,8 +1,9 @@
 import { ChangeEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, useState, useEffect, useRef } from "react";
-import { X, Search } from "lucide-react";
+import { X, Search, MapPin, Star } from "lucide-react";
 import type { GeoPlace, SearchType } from "../../types";
 import { countries } from "../../data/countries";
 import { useWeatherStore } from "../../store/useWeatherStore";
+import { getCountryName } from "../../utils";
 import styles from "./Form.module.css";
 import Alert from "../Alert/Alert";
 
@@ -11,20 +12,12 @@ type FormProps = {
   onClose: () => void;
   // Resolves with null on success, or an error message to show in the modal
   fetchWeather: (search: SearchType) => Promise<string | null>;
+  onLocate: () => void;
 };
 
 const SUGGESTIONS_DEBOUNCE_MS = 350;
-const regionNames = new Intl.DisplayNames(["es"], { type: "region" });
 
-const getCountryName = (code: string): string => {
-  try {
-    return regionNames.of(code) ?? code;
-  } catch {
-    return code;
-  }
-};
-
-export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
+export default function Form({ isOpen, onClose, fetchWeather, onLocate }: FormProps) {
   const suggestions = useWeatherStore((s) => s.suggestions);
   const fetchSuggestions = useWeatherStore((s) => s.fetchSuggestions);
   const clearSuggestions = useWeatherStore((s) => s.clearSuggestions);
@@ -81,8 +74,8 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
 
     previousFocusRef.current = document.activeElement as HTMLElement;
     setAlert("");
-    // Focus the input after the modal animation
-    requestAnimationFrame(() => inputRef.current?.focus());
+    // Focus the input after the modal animation, with the last query selected so typing replaces it
+    requestAnimationFrame(() => inputRef.current?.select());
     document.addEventListener("keydown", handleKeyDown);
     document.body.style.overflow = "hidden";
 
@@ -183,9 +176,9 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
       >
         {/* Header */}
         <div className={styles.modalHeader}>
-          <h2 id="search-title" className={`${styles.modalTitle} font-headline`}>BUSCAR CLIMA</h2>
+          <h2 id="search-title" className={styles.modalTitle}>Buscar ciudad</h2>
           <button className={styles.closeBtn} onClick={onClose} aria-label="Cerrar buscador">
-            <X size={20} />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -193,46 +186,16 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
         <form className={styles.form} onSubmit={handleSubmit} noValidate>
           {alert && <Alert>{alert}</Alert>}
 
-          {favorites.length > 0 && (
-            <div className={styles.field}>
-              <span id="favorites-label" className={`${styles.fieldLabel} font-label-caps`}>Favoritos</span>
-              <ul className={styles.favorites} aria-labelledby="favorites-label">
-                {favorites.map((place) => (
-                  <li key={`${place.lat},${place.lon}`} className={styles.favorite}>
-                    <button
-                      type="button"
-                      className={styles.favoriteBtn}
-                      onClick={() => selectSuggestion(place)}
-                      disabled={isSubmitting}
-                      title={[place.name, place.state, getCountryName(place.country)].filter(Boolean).join(", ")}
-                    >
-                      {place.name}
-                      <span className={styles.favoriteCountry}>{place.country}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.favoriteRemove}
-                      onClick={() => removeFavorite(place)}
-                      aria-label={`Quitar ${place.name} de favoritos`}
-                      title="Quitar de favoritos"
-                    >
-                      <X size={12} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           <div className={styles.field}>
-            <label htmlFor="city" className="font-label-caps">Ciudad</label>
+            <label htmlFor="city" className={styles.label}>Ciudad</label>
             <div className={styles.cityField}>
+              <Search size={18} className={styles.inputIcon} aria-hidden="true" />
               <input
                 ref={inputRef}
                 id="city"
                 type="text"
                 name="city"
-                placeholder="Ej: Madrid, Tokio, Nueva York"
+                placeholder="Madrid, Tokio, Nueva York…"
                 value={search.city}
                 onChange={handleChange}
                 onKeyDown={handleInputKeyDown}
@@ -271,8 +234,49 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
             </div>
           </div>
 
+          <button type="button" className={styles.locate} onClick={onLocate} disabled={isSubmitting}>
+            <span className={styles.locateIcon} aria-hidden="true">
+              <MapPin size={16} />
+            </span>
+            Usar mi ubicación actual
+          </button>
+
+          {favorites.length > 0 && (
+            <div className={styles.field}>
+              <span id="favorites-label" className={styles.label}>
+                <Star size={14} aria-hidden="true" />
+                Favoritos
+              </span>
+              <ul className={styles.favorites} aria-labelledby="favorites-label">
+                {favorites.map((place) => (
+                  <li key={`${place.lat},${place.lon}`} className={styles.favorite}>
+                    <button
+                      type="button"
+                      className={styles.favoriteBtn}
+                      onClick={() => selectSuggestion(place)}
+                      disabled={isSubmitting}
+                      title={[place.name, place.state, getCountryName(place.country)].filter(Boolean).join(", ")}
+                    >
+                      {place.name}
+                      <span className={styles.favoriteCountry}>{place.country}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.favoriteRemove}
+                      onClick={() => removeFavorite(place)}
+                      aria-label={`Quitar ${place.name} de favoritos`}
+                      title="Quitar de favoritos"
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className={styles.field}>
-            <label htmlFor="country" className="font-label-caps">País (opcional)</label>
+            <label htmlFor="country" className={styles.label}>País (opcional)</label>
             <div className={styles.selectWrapper}>
               <select
                 id="country"
@@ -291,8 +295,7 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
           </div>
 
           <button className={styles.submit} type="submit" disabled={isSubmitting}>
-            <Search size={16} />
-            <span>{isSubmitting ? "BUSCANDO..." : "CONSULTAR CLIMA"}</span>
+            {isSubmitting ? "Buscando…" : "Ver el clima"}
           </button>
         </form>
       </div>

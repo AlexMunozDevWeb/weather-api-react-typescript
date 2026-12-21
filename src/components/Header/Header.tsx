@@ -1,79 +1,92 @@
-import { Search, Flame, Compass } from "lucide-react";
-import type { TemperatureUnit } from "../../types";
+import { Search, MapPin, Sun, Moon, Monitor, CloudSun } from "lucide-react";
+import type { TemperatureUnit, ThemePreference } from "../../types";
 import styles from "./Header.module.css";
 
 type HeaderProps = {
   onSearchClick: () => void;
-  activeTheme: "crimson" | "elite";
-  onToggleTheme: () => void;
+  onLocate: () => void;
+  theme: ThemePreference;
+  onThemeChange: (theme: ThemePreference) => void;
   unit: TemperatureUnit;
-  onToggleUnit: () => void;
+  onUnitChange: (unit: TemperatureUnit) => void;
 };
+
+const THEME_OPTIONS = [
+  { value: "light", label: "Tema claro", Icon: Sun },
+  { value: "dark", label: "Tema oscuro", Icon: Moon },
+  { value: "system", label: "Tema del sistema", Icon: Monitor },
+] as const;
+
+const UNIT_OPTIONS = [
+  { value: "C", label: "Grados Celsius" },
+  { value: "F", label: "Grados Fahrenheit" },
+] as const;
 
 export const Header = ({
   onSearchClick,
-  activeTheme,
-  onToggleTheme,
+  onLocate,
+  theme,
+  onThemeChange,
   unit,
-  onToggleUnit,
+  onUnitChange,
 }: HeaderProps) => {
   return (
     <header className={styles.header}>
       <div className={styles.container}>
-        {/* Left Side: Search Trigger and Brand Logo */}
-        <div className={styles.left}>
+        <a href="#main-content" className={styles.brand} aria-label="SkyCast, ir al inicio">
+          <span className={styles.logo} aria-hidden="true">
+            <CloudSun size={18} strokeWidth={2} />
+          </span>
+          <span className={styles.wordmark}>SkyCast</span>
+        </a>
+
+        {/* Desktop search: on mobile it lives in the bottom navigation */}
+        <div className={styles.search}>
+          <button className={styles.searchTrigger} onClick={onSearchClick}>
+            <Search size={16} aria-hidden="true" />
+            <span>Buscar una ciudad…</span>
+            <kbd className={styles.kbd} aria-hidden="true">/</kbd>
+          </button>
           <button
             className={styles.iconButton}
-            onClick={onSearchClick}
-            aria-label="Buscar ciudad"
-            title="Buscar ciudad"
+            onClick={onLocate}
+            aria-label="Usar mi ubicación actual"
+            title="Usar mi ubicación actual"
           >
-            <Search size={20} />
+            <MapPin size={18} aria-hidden="true" />
           </button>
-          <h1 className={`${styles.title} font-headline`}>SKYCAST</h1>
         </div>
 
-        {/* Center: Navigation Links */}
-        <nav className={styles.nav}>
-          <a
-            className={`${styles.navLink} ${styles.activeLink}`}
-            href="#forecast"
-          >
-            PRONÓSTICO
-          </a>
-          <a className={styles.navLink} href="#radar">
-            RADAR
-          </a>
-        </nav>
+        <div className={styles.controls}>
+          <div className={styles.segmented} role="group" aria-label="Unidad de temperatura">
+            {UNIT_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                className={styles.segment}
+                aria-pressed={unit === option.value}
+                aria-label={option.label}
+                title={option.label}
+                onClick={() => onUnitChange(option.value)}
+              >
+                °{option.value}
+              </button>
+            ))}
+          </div>
 
-        {/* Right Side: Unit and Theme Switchers */}
-        <div className={styles.right}>
-          <button
-            className={styles.unitButton}
-            onClick={onToggleUnit}
-            title={`Cambiar a grados ${unit === "C" ? "Fahrenheit" : "Celsius"}`}
-            aria-label={`Unidad de temperatura: grados ${unit === "C" ? "Celsius" : "Fahrenheit"}. Cambiar a ${unit === "C" ? "Fahrenheit" : "Celsius"}`}
-          >
-            °{unit}
-          </button>
-          <button
-            className={`${styles.themeButton} ${activeTheme === "crimson" ? styles.crimsonActive : styles.eliteActive}`}
-            onClick={onToggleTheme}
-            title={`Cambiar a tema ${activeTheme === "crimson" ? "Azul Élite" : "Carmesí"}`}
-            aria-label="Cambiar tema"
-          >
-            {activeTheme === "crimson" ? (
-              <>
-                <Flame size={16} className={styles.themeIcon} />
-                <span className={styles.themeText}>CARMESÍ</span>
-              </>
-            ) : (
-              <>
-                <Compass size={16} className={styles.themeIcon} />
-                <span className={styles.themeText}>AZUL ÉLITE</span>
-              </>
-            )}
-          </button>
+          <div className={styles.segmented} role="group" aria-label="Tema">
+            {THEME_OPTIONS.map(({ value, label, Icon }) => (
+              <button
+                key={value}
+                className={styles.segment}
+                aria-pressed={theme === value}
+                aria-label={label}
+                title={label}
+                onClick={() => onThemeChange(value)}
+              >
+                <Icon size={15} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </header>

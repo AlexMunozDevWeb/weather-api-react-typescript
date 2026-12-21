@@ -13,15 +13,15 @@ https://weather-react-tscript.netlify.app/
 - Ciudades favoritas con acceso rápido desde el buscador.
 - Cambio de unidad entre °C y °F (se recuerda entre visitas).
 - Botón para actualizar el clima y hora de la última actualización.
-- Consulta del clima actual con descripción, temperatura, sensación térmica, humedad, viento, presión y calidad del aire.
-- Pronóstico horario de las próximas 24 horas.
-- Pronóstico extendido de 5 días.
+- Tarjeta principal cuyo fondo cambia según el clima y la hora (despejado, nubes, lluvia, tormenta, nieve, niebla; día o noche).
+- Clima actual con máx./mín. de hoy y ocho indicadores con su lectura: sensación térmica, humedad, viento con dirección, calidad del aire, presión, visibilidad, nubosidad, amanecer y atardecer.
+- Pronóstico horario de las próximas 24 horas con probabilidad de lluvia y un resumen ("¿lloverá?").
+- Pronóstico por días con barras de rango de temperatura en una escala común y probabilidad de lluvia.
 - Mapa real de precipitación o nubes (OpenWeatherMap sobre OpenStreetMap) con zoom.
-- Panel de métricas detalladas: amanecer, atardecer, visibilidad, nubosidad y mín./máx.
 - Integración con geolocalización del navegador para consultar el clima de la ubicación actual.
-- Navegación inferior con accesos directos a pronóstico, radar y búsqueda.
-- Cambio de tema entre dos modos visuales: Carmesí (`crimson`) y Azul Élite (`elite`).
-- Estados de carga, error y sin resultados con mensajes amigables.
+- Navegación inferior en móvil y atajo de teclado `/` para buscar.
+- Tema claro, oscuro o el del sistema (se recuerda entre visitas).
+- Esqueleto de carga con la forma del dashboard y estados de error con acciones para seguir.
 - Diseño responsivo con estilos en CSS Modules.
 - Accesibilidad WCAG 2.1: focus trap en modales, skip-navigation, región de estado para lectores de pantalla, roles ARIA.
 - Error Boundary para capturar errores de render sin pantalla blanca.
@@ -130,7 +130,7 @@ La aplicación consume los siguientes endpoints de OpenWeatherMap:
 
 ## Fuentes y recursos
 
-- Google Fonts: Hanken Grotesk, Geist y JetBrains Mono
+- Google Fonts: Hanken Grotesk y Geist
 - CSS Modules: https://github.com/css-modules/css-modules
 - OpenWeatherMap: https://openweathermap.org/
 - Vite env variables: https://vite.dev/guide/env-and-mode

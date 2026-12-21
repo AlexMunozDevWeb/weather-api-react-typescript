@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Compass, Flame, MapPin, Search } from "lucide-react";
+import { CalendarDays, CloudSun, Map, Search } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useWeatherStore } from "./store/useWeatherStore";
 import { isSamePlace } from "./utils";
@@ -7,7 +7,8 @@ import styles from "./App.module.css";
 import Header from "./components/Header/Header";
 import Form from "./components/Form/Form";
 import Dashboard from "./components/Dashboard/Dashboard";
-import Spinner from "./components/Spinner/Spinner";
+import Skeleton from "./components/Skeleton/Skeleton";
+import EmptyState from "./components/EmptyState/EmptyState";
 import Alert from "./components/Alert/Alert";
 
 function App() {
@@ -18,9 +19,9 @@ function App() {
     error,
     isSearchOpen,
     theme,
-    toggleTheme,
+    setTheme,
     unit,
-    toggleUnit,
+    setUnit,
     currentPlace,
     favorites,
     toggleFavorite,
@@ -39,9 +40,9 @@ function App() {
       error: s.error,
       isSearchOpen: s.isSearchOpen,
       theme: s.theme,
-      toggleTheme: s.toggleTheme,
+      setTheme: s.setTheme,
       unit: s.unit,
-      toggleUnit: s.toggleUnit,
+      setUnit: s.setUnit,
       currentPlace: s.currentPlace,
       favorites: s.favorites,
       toggleFavorite: s.toggleFavorite,
@@ -54,21 +55,46 @@ function App() {
     }))
   );
 
+  // "system" removes the attribute so the CSS follows prefers-color-scheme
   useEffect(() => {
-    const bodyClass = theme === "crimson" ? "theme-crimson" : "theme-elite";
-    document.body.className = bodyClass;
+    const root = document.documentElement;
+    if (theme === "system") {
+      delete root.dataset.theme;
+    } else {
+      root.dataset.theme = theme;
+    }
   }, [theme]);
 
   useEffect(() => {
     loadInitialWeather();
   }, [loadInitialWeather]);
 
+  // "/" opens the search from anywhere, unless the user is typing
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      e.preventDefault();
+      setSearchOpen(true);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [setSearchOpen]);
+
+  const locate = () => {
+    setSearchOpen(false);
+    fetchWeatherByLocation();
+  };
+
   const isFavorite =
     currentPlace !== null && favorites.some((f) => isSamePlace(f, currentPlace));
 
   const errorMessage = error || (notFound ? "Ciudad no encontrada. Intenta de nuevo." : null);
+  // Also covers the first instant before loadInitialWeather starts
+  const showSkeleton = loading || (!weather && !errorMessage);
 
-  // Short status for screen readers; errors are announced separately by <Alert role="alert">
+  // Short status for screen readers; errors are announced separately by role="alert"
   const statusMessage = loading
     ? "Cargando el clima…"
     : weather
@@ -83,35 +109,35 @@ function App() {
 
       <Header
         onSearchClick={() => setSearchOpen(true)}
-        activeTheme={theme}
-        onToggleTheme={toggleTheme}
+        onLocate={locate}
+        theme={theme}
+        onThemeChange={setTheme}
         unit={unit}
-        onToggleUnit={toggleUnit}
+        onUnitChange={setUnit}
       />
 
       <Form
         isOpen={isSearchOpen}
         onClose={() => setSearchOpen(false)}
         fetchWeather={fetchWeather}
+        onLocate={locate}
       />
 
-      <p className={styles.srOnly} role="status">
+      <p className="srOnly" role="status">
         {statusMessage}
       </p>
 
-      <main id="main-content" className={styles.main} aria-busy={loading}>
-        {loading && <Spinner />}
+      <main id="main-content" className={styles.main} aria-busy={loading} tabIndex={-1}>
+        {showSkeleton && <Skeleton />}
 
-        {!loading && errorMessage && (
-          <div className={styles.centerMsg}>
+        {!loading && errorMessage && weather && (
+          <div className={styles.banner}>
             <Alert>{errorMessage}</Alert>
-            <button
-              className={styles.retryBtn}
-              onClick={() => setSearchOpen(true)}
-            >
-              Buscar de nuevo
-            </button>
           </div>
+        )}
+
+        {!loading && errorMessage && !weather && (
+          <EmptyState message={errorMessage} onSearch={() => setSearchOpen(true)} onLocate={locate} />
         )}
 
         {!loading && weather !== null && (
@@ -124,42 +150,36 @@ function App() {
             onRefresh={refreshWeather}
           />
         )}
+
+        <footer className={styles.footer}>
+          Datos meteorológicos de{" "}
+          <a href="https://openweathermap.org/" target="_blank" rel="noopener noreferrer">
+            OpenWeather
+          </a>
+        </footer>
       </main>
 
+      {/* Mobile navigation: on desktop these live in the header */}
       <nav className={styles.bottomNav} aria-label="Navegación principal">
-        <a href="#forecast" className={styles.bottomNavBtn}>
-          <Compass size={20} />
-          <span className={`font-label-caps ${styles.bottomNavLabel}`}>
-            Pronóstico
-          </span>
+        <a href="#main-content" className={styles.navItem}>
+          <CloudSun size={20} aria-hidden="true" />
+          Ahora
         </a>
-        <a href="#radar" className={styles.bottomNavBtn}>
-          <Flame size={20} />
-          <span className={`font-label-caps ${styles.bottomNavLabel}`}>
-            Radar
-          </span>
+        <a href="#forecast" className={styles.navItem}>
+          <CalendarDays size={20} aria-hidden="true" />
+          Pronóstico
         </a>
-        <button
-          onClick={() => setSearchOpen(true)}
-          className={styles.bottomNavBtn}
-        >
-          <Search size={20} />
-          <span className={`font-label-caps ${styles.bottomNavLabel}`}>
-            Buscar
+        <a href="#radar" className={styles.navItem}>
+          <Map size={20} aria-hidden="true" />
+          Radar
+        </a>
+        <button onClick={() => setSearchOpen(true)} className={`${styles.navItem} ${styles.navSearch}`}>
+          <span className={styles.navSearchIcon}>
+            <Search size={18} aria-hidden="true" />
           </span>
+          Buscar
         </button>
       </nav>
-
-      <div className={styles.fabContainer}>
-        <button
-          className={styles.fab}
-          onClick={fetchWeatherByLocation}
-          title="Usar mi ubicación actual"
-          aria-label="Usar mi ubicación actual"
-        >
-          <MapPin size={24} />
-        </button>
-      </div>
     </>
   );
 }

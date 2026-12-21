@@ -1,0 +1,302 @@
+/* The hero always sits on a coloured sky, so its text is white in both themes.
+   Every sky keeps white text above 4.5:1 where text sits (bottom-left scrim). */
+.hero {
+  --sky: linear-gradient(160deg, #2563eb 0%, #1d4ed8 45%, #0c4a8a 100%);
+  --glow-color: rgba(253, 224, 71, 0.7);
+  --glow-x: 86%;
+  --glow-y: 10%;
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 360px;
+  padding: 24px;
+  border-radius: var(--radius-xl);
+  color: #fff;
+  background: var(--sky);
+  box-shadow: var(--shadow-card);
+  transition: background 0.6s var(--ease);
+}
+
+/* ---- Skies ------------------------------------------------------------ */
+.hero[data-daytime="night"] {
+  --sky: linear-gradient(160deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%);
+  --glow-color: rgba(199, 210, 254, 0.28);
+}
+
+.hero[data-scene="partly"][data-daytime="day"] {
+  --sky: linear-gradient(160deg, #3b6fd8 0%, #3f5fa8 55%, #3d4f7d 100%);
+  --glow-color: rgba(253, 224, 71, 0.4);
+}
+
+.hero[data-scene="partly"][data-daytime="night"] {
+  --sky: linear-gradient(160deg, #111827 0%, #1f2a44 55%, #2e3a5c 100%);
+}
+
+.hero[data-scene="clouds"] {
+  --sky: linear-gradient(160deg, #5a6b85 0%, #46556d 55%, #333f52 100%);
+  --glow-color: rgba(255, 255, 255, 0.18);
+}
+
+.hero[data-scene="clouds"][data-daytime="night"] {
+  --sky: linear-gradient(160deg, #1f2633 0%, #2a3241 55%, #343d4e 100%);
+  --glow-color: rgba(255, 255, 255, 0.08);
+}
+
+.hero[data-scene="rain"] {
+  --sky: linear-gradient(160deg, #3b5370 0%, #2b3f58 55%, #1d2b3f 100%);
+  --glow-color: rgba(147, 197, 253, 0.2);
+}
+
+.hero[data-scene="rain"][data-daytime="night"] {
+  --sky: linear-gradient(160deg, #0f1a2b 0%, #16233a 55%, #1d2c46 100%);
+}
+
+.hero[data-scene="storm"] {
+  --sky: linear-gradient(160deg, #1e1b4b 0%, #2e1065 55%, #3b0764 100%);
+  --glow-color: rgba(216, 180, 254, 0.35);
+}
+
+.hero[data-scene="snow"] {
+  --sky: linear-gradient(160deg, #5b7493 0%, #4a6282 55%, #36506f 100%);
+  --glow-color: rgba(255, 255, 255, 0.35);
+}
+
+.hero[data-scene="snow"][data-daytime="night"] {
+  --sky: linear-gradient(160deg, #1b2537 0%, #26344c 55%, #33445f 100%);
+}
+
+.hero[data-scene="mist"] {
+  --sky: linear-gradient(160deg, #5f6878 0%, #4b5362 55%, #3a414d 100%);
+  --glow-color: rgba(255, 255, 255, 0.2);
+}
+
+.hero[data-scene="mist"][data-daytime="night"] {
+  --sky: linear-gradient(160deg, #22262e 0%, #2b3039 55%, #353b46 100%);
+}
+
+/* ---- Decorative layers ------------------------------------------------ */
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Scrim: keeps the text area readable on every sky */
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.28), transparent 55%);
+}
+
+.glow {
+  position: absolute;
+  left: var(--glow-x);
+  top: var(--glow-y);
+  width: 480px;
+  height: 480px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow-color) 0%, transparent 65%);
+  animation: breathe 9s ease-in-out infinite alternate;
+}
+
+.precip {
+  position: absolute;
+  inset: -40px;
+  opacity: 0;
+}
+
+.hero[data-scene="rain"] .precip,
+.hero[data-scene="storm"] .precip {
+  opacity: 0.35;
+  background-image: repeating-linear-gradient(
+    105deg,
+    transparent 0 14px,
+    rgba(255, 255, 255, 0.5) 14px 15px,
+    transparent 15px 34px
+  );
+  background-size: 120px 120px;
+  animation: fall 0.9s linear infinite;
+}
+
+.hero[data-scene="snow"] .precip {
+  opacity: 0.7;
+  /* Three layers with co-prime tile sizes, so the flakes don't line up */
+  background-image:
+    radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.95) 2px, transparent 2.5px),
+    radial-gradient(circle at 70% 20%, rgba(255, 255, 255, 0.7) 1.5px, transparent 2px),
+    radial-gradient(circle at 50% 80%, rgba(255, 255, 255, 0.5) 1px, transparent 1.5px);
+  background-size: 157px 149px, 113px 127px, 83px 79px;
+  animation: drift 8s linear infinite;
+}
+
+/* ---- Content ---------------------------------------------------------- */
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.place {
+  min-width: 0;
+}
+
+.city {
+  font-size: clamp(2.6rem, 2rem + 1.6vw, 3.4rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin-top: 4px;
+  font-size: 1.4rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.action {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.action:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.action:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.action:disabled {
+  opacity: 0.7;
+}
+
+.action:focus-visible {
+  outline-color: #fff;
+}
+
+.favorite {
+  color: var(--star);
+}
+
+.spinning {
+  animation: spin 0.9s linear infinite;
+}
+
+.main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 1;
+}
+
+.temp {
+  display: flex;
+  align-items: flex-start;
+  font-family: var(--font-display);
+  font-size: clamp(8.8rem, 6rem + 9vw, 14.4rem);
+  font-weight: 300;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.degree {
+  margin-top: 0.12em;
+  margin-left: 0.04em;
+  font-size: 0.3em;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.icon {
+  flex-shrink: 0;
+  width: clamp(72px, 14vw, 128px);
+  height: auto;
+  color: #fff;
+  opacity: 0.95;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.2));
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.condition {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.range {
+  margin-top: 2px;
+  font-size: 1.5rem;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.updated {
+  font-size: 1.3rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+@media (min-width: 768px) {
+  .hero {
+    padding: 32px;
+    min-height: 400px;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes breathe {
+  from {
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+
+@keyframes fall {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -30px 120px;
+  }
+}
+
+@keyframes drift {
+  from {
+    background-position: 0 0, 0 0, 0 0;
+  }
+  to {
+    background-position: 30px 298px, -18px 254px, 10px 158px;
+  }
+}

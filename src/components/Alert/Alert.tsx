@@ -9,7 +9,7 @@ type AlertProps = {
 export default function Alert({ children }: AlertProps) {
   return (
     <div className={styles.alert} role="alert">
-      <AlertCircle className={styles.icon} size={18} />
+      <AlertCircle className={styles.icon} size={18} aria-hidden="true" />
       <span className={styles.text}>{children}</span>
     </div>
   );
