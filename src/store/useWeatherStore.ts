@@ -1,10 +1,10 @@
 import { create } from "zustand";
 import axios from "axios";
 import { z } from "zod";
-import type { SearchType, ProcessedWeather, GeoPlace } from "../types";
+import type { SearchType, ProcessedWeather, GeoPlace, TemperatureUnit } from "../types";
 import {
-  formatTemperature,
   formatTime,
+  isSamePlace,
   getDayName,
   getAqiLabel,
   getCityDateKey,
@@ -88,6 +88,53 @@ const AirPollutionSchema = z.object({
 
 type ForecastRaw = z.infer<typeof ForecastSchema>;
 
+// localStorage keys and helpers. Persistence is best-effort: if storage is
+// disabled or full the app keeps working, it just won't remember things.
+const THEME_KEY = "skycast-theme";
+const UNIT_KEY = "skycast-unit";
+const LAST_PLACE_KEY = "skycast-last-place";
+const FAVORITES_KEY = "skycast-favorites";
+const MAX_FAVORITES = 10;
+const DEFAULT_SEARCH: SearchType = { city: "Madrid", country: "ES" };
+
+const GeoPlaceSchema = z.object({
+  name: z.string(),
+  lat: z.number(),
+  lon: z.number(),
+  country: z.string(),
+  state: z.string().optional(),
+});
+
+const readText = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const writeText = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage disabled or full: ignore
+  }
+};
+
+// Reads a JSON value and validates it, so a corrupted entry is simply ignored
+const readJson = <T>(key: string, schema: z.ZodType<T>): T | null => {
+  const raw = readText(key);
+  if (raw === null) return null;
+  try {
+    const parsed = schema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeJson = (key: string, value: unknown) => writeText(key, JSON.stringify(value));
+
 const GEO_URL = "https://api.openweathermap.org/geo/1.0/direct";
 const INVALID_FORMAT_MESSAGE = "La respuesta del servidor no tiene un formato válido.";
 const NOT_FOUND_MESSAGE = "Ciudad no encontrada. Intenta de nuevo.";
@@ -165,10 +212,21 @@ interface WeatherStore {
   isSearchOpen: boolean;
   theme: "crimson" | "elite";
   suggestions: GeoPlace[];
+  currentPlace: GeoPlace | null; // place of the weather on screen, for refresh/favorites
+  refreshing: boolean; // manual refresh in progress (the dashboard stays visible)
+  favorites: GeoPlace[];
+  unit: TemperatureUnit;
 
   setTheme: (theme: "crimson" | "elite") => void;
   toggleTheme: () => void;
+  toggleUnit: () => void;
   setSearchOpen: (isOpen: boolean) => void;
+
+  // Last viewed place if there is one, otherwise the default city
+  loadInitialWeather: () => void;
+  refreshWeather: () => Promise<void>;
+  toggleFavorite: (place: GeoPlace) => void;
+  removeFavorite: (place: GeoPlace) => void;
 
   // Resolve with null on success, or a Spanish error message on failure
   fetchWeather: (search: SearchType) => Promise<string | null>;
@@ -229,7 +287,7 @@ const fetchWeatherDetails = async (
   // Process hourly (next 24 hours at 3h intervals), in the city's local time
   const hourly = fData.list.slice(0, 8).map((item) => ({
     time: formatTime(item.dt, tz),
-    temp: formatTemperature(item.main.temp),
+    temp: item.main.temp,
     icon: item.weather[0]?.icon || "01d",
     description: item.weather[0]?.description || "Clima",
   }));
@@ -260,8 +318,8 @@ const fetchWeatherDetails = async (
 
       return {
         dayName: getDayName(midItem.dt, tz),
-        temp_min: formatTemperature(temp_min),
-        temp_max: formatTemperature(temp_max),
+        temp_min,
+        temp_max,
         icon: midItem.weather[0]?.icon || "01d",
         description: midItem.weather[0]?.description || "Clima",
         dateStr,
@@ -280,11 +338,11 @@ const fetchWeatherDetails = async (
       sunset: formatTime(wData.sys.sunset, tz),
       visibilityKm:
         wData.visibility !== undefined ? Math.round(wData.visibility / 100) / 10 : null,
-      tempMin: formatTemperature(wData.main.temp_min),
-      tempMax: formatTemperature(wData.main.temp_max),
+      tempMin: wData.main.temp_min,
+      tempMax: wData.main.temp_max,
     },
-    temp: formatTemperature(wData.main.temp),
-    feels_like: formatTemperature(wData.main.feels_like),
+    temp: wData.main.temp,
+    feels_like: wData.main.feels_like,
     description: wData.weather[0]?.description || "despejado",
     icon: wData.weather[0]?.icon || "01d",
     humidity: wData.main.humidity,
@@ -297,10 +355,29 @@ const fetchWeatherDetails = async (
     },
     hourly,
     daily,
+    updatedAt: Date.now(),
   };
 };
 
 export const useWeatherStore = create<WeatherStore>((set, get) => {
+  // Shows freshly loaded weather and remembers its place for the next visit
+  const showWeather = (processed: ProcessedWeather, place: GeoPlace) => {
+    set({
+      weather: processed,
+      currentPlace: place,
+      error: null,
+      notFound: false,
+      loading: false,
+      refreshing: false,
+    });
+    writeJson(LAST_PLACE_KEY, place);
+  };
+
+  const saveFavorites = (favorites: GeoPlace[]) => {
+    set({ favorites });
+    writeJson(FAVORITES_KEY, favorites);
+  };
+
   // Loads the weather for an already-geocoded place under the given request
   const loadPlace = async (
     place: GeoPlace,
@@ -314,7 +391,7 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
       controller.signal
     );
     if (isStale(controller)) return null;
-    set({ weather: processed, error: null, notFound: false, loading: false });
+    showWeather(processed, place);
     return null;
   };
 
@@ -333,18 +410,66 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
     notFound: false,
     error: null,
     isSearchOpen: false,
-    theme: localStorage.getItem("skycast-theme") === "elite" ? "elite" : "crimson",
+    theme: readText(THEME_KEY) === "elite" ? "elite" : "crimson",
     suggestions: [],
+    currentPlace: null,
+    refreshing: false,
+    favorites: readJson(FAVORITES_KEY, z.array(GeoPlaceSchema)) ?? [],
+    unit: readText(UNIT_KEY) === "F" ? "F" : "C",
 
     setTheme: (theme) => {
       set({ theme });
-      localStorage.setItem("skycast-theme", theme);
+      writeText(THEME_KEY, theme);
     },
 
     toggleTheme: () => {
       const nextTheme = get().theme === "crimson" ? "elite" : "crimson";
       set({ theme: nextTheme });
-      localStorage.setItem("skycast-theme", nextTheme);
+      writeText(THEME_KEY, nextTheme);
+    },
+
+    toggleUnit: () => {
+      const nextUnit = get().unit === "C" ? "F" : "C";
+      set({ unit: nextUnit });
+      writeText(UNIT_KEY, nextUnit);
+    },
+
+    loadInitialWeather: () => {
+      const lastPlace = readJson(LAST_PLACE_KEY, GeoPlaceSchema);
+      if (lastPlace) {
+        get().fetchWeatherForPlace(lastPlace);
+      } else {
+        get().fetchWeather(DEFAULT_SEARCH);
+      }
+    },
+
+    refreshWeather: async () => {
+      const { currentPlace, loading, refreshing } = get();
+      if (!currentPlace || loading || refreshing) return;
+
+      const controller = startRequest();
+      set({ refreshing: true, error: null, notFound: false });
+
+      try {
+        await loadPlace(currentPlace, controller);
+      } catch (err) {
+        if (axios.isCancel(err) || isStale(controller)) return;
+        set({ ...resolveError(err), refreshing: false });
+      }
+    },
+
+    toggleFavorite: (place) => {
+      const { favorites } = get();
+      if (favorites.some((f) => isSamePlace(f, place))) {
+        saveFavorites(favorites.filter((f) => !isSamePlace(f, place)));
+      } else {
+        // Newest first, capped so the list stays manageable
+        saveFavorites([place, ...favorites].slice(0, MAX_FAVORITES));
+      }
+    },
+
+    removeFavorite: (place) => {
+      saveFavorites(get().favorites.filter((f) => !isSamePlace(f, place)));
     },
 
     // Closing the search modal dismisses a search error already shown inside it,
@@ -358,7 +483,7 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
 
     fetchWeather: async (search) => {
       const controller = startRequest();
-      set({ loading: true, notFound: false, error: null });
+      set({ loading: true, refreshing: false, notFound: false, error: null });
 
       try {
         const appId = getAppId();
@@ -384,7 +509,7 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
 
     fetchWeatherForPlace: async (place) => {
       const controller = startRequest();
-      set({ loading: true, notFound: false, error: null });
+      set({ loading: true, refreshing: false, notFound: false, error: null });
 
       try {
         return await loadPlace(place, controller);
@@ -403,7 +528,7 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
       }
 
       const controller = startRequest();
-      set({ loading: true, notFound: false, error: null });
+      set({ loading: true, refreshing: false, notFound: false, error: null });
 
       navigator.geolocation.getCurrentPosition(
         async (position) => {
@@ -418,7 +543,12 @@ export const useWeatherStore = create<WeatherStore>((set, get) => {
               controller.signal
             );
             if (isStale(controller)) return;
-            set({ weather: processed, error: null, notFound: false, loading: false });
+            showWeather(processed, {
+              name: processed.name,
+              lat: latitude,
+              lon: longitude,
+              country: processed.countryCode,
+            });
           } catch (err) {
             if (axios.isCancel(err) || isStale(controller)) return;
             const { error } = resolveError(err);

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Compass, Flame, MapPin, Search } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useWeatherStore } from "./store/useWeatherStore";
+import { isSamePlace } from "./utils";
 import styles from "./App.module.css";
 import Header from "./components/Header/Header";
 import Form from "./components/Form/Form";
@@ -18,9 +19,17 @@ function App() {
     isSearchOpen,
     theme,
     toggleTheme,
+    unit,
+    toggleUnit,
+    currentPlace,
+    favorites,
+    toggleFavorite,
+    refreshing,
+    refreshWeather,
     setSearchOpen,
     fetchWeather,
     fetchWeatherByLocation,
+    loadInitialWeather,
   } = useWeatherStore(
     // Select only what App renders, so search suggestions don't re-render the whole page
     useShallow((s) => ({
@@ -31,9 +40,17 @@ function App() {
       isSearchOpen: s.isSearchOpen,
       theme: s.theme,
       toggleTheme: s.toggleTheme,
+      unit: s.unit,
+      toggleUnit: s.toggleUnit,
+      currentPlace: s.currentPlace,
+      favorites: s.favorites,
+      toggleFavorite: s.toggleFavorite,
+      refreshing: s.refreshing,
+      refreshWeather: s.refreshWeather,
       setSearchOpen: s.setSearchOpen,
       fetchWeather: s.fetchWeather,
       fetchWeatherByLocation: s.fetchWeatherByLocation,
+      loadInitialWeather: s.loadInitialWeather,
     }))
   );
 
@@ -43,8 +60,11 @@ function App() {
   }, [theme]);
 
   useEffect(() => {
-    fetchWeather({ city: "Madrid", country: "ES" });
-  }, [fetchWeather]);
+    loadInitialWeather();
+  }, [loadInitialWeather]);
+
+  const isFavorite =
+    currentPlace !== null && favorites.some((f) => isSamePlace(f, currentPlace));
 
   const errorMessage = error || (notFound ? "Ciudad no encontrada. Intenta de nuevo." : null);
 
@@ -65,6 +85,8 @@ function App() {
         onSearchClick={() => setSearchOpen(true)}
         activeTheme={theme}
         onToggleTheme={toggleTheme}
+        unit={unit}
+        onToggleUnit={toggleUnit}
       />
 
       <Form
@@ -92,7 +114,16 @@ function App() {
           </div>
         )}
 
-        {!loading && weather !== null && <Dashboard weather={weather} />}
+        {!loading && weather !== null && (
+          <Dashboard
+            weather={weather}
+            unit={unit}
+            isFavorite={isFavorite}
+            onToggleFavorite={() => currentPlace && toggleFavorite(currentPlace)}
+            isRefreshing={refreshing}
+            onRefresh={refreshWeather}
+          />
+        )}
       </main>
 
       <nav className={styles.bottomNav} aria-label="Navegación principal">

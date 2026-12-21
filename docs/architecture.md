@@ -143,6 +143,17 @@ Dos temas definidos como CSS Custom Properties en `src/index.css`:
 
 - Se aplica via `document.body.className`.
 - Se persiste en `localStorage` key `skycast-theme`.
+
+## Persistencia (localStorage)
+
+| Clave | Contenido |
+|-------|-----------|
+| `skycast-theme` | `"crimson"` o `"elite"` |
+| `skycast-unit` | `"C"` o `"F"` |
+| `skycast-last-place` | Última ciudad mostrada (`GeoPlace` en JSON) |
+| `skycast-favorites` | Hasta 10 ciudades favoritas (`GeoPlace[]` en JSON) |
+
+Los valores JSON se validan con Zod al leerlos: una entrada corrupta se ignora. Si `localStorage` está deshabilitado, la app funciona igual pero no recuerda nada.
 - El toggle está en `Header`, gestionado por `useWeatherStore`.
 
 ## Seguridad

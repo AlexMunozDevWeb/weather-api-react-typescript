@@ -114,7 +114,7 @@ Las respuestas crudas se transforman en `ProcessedWeather` dentro de `fetchWeath
 
 | Transformación | Fórmula | Utils |
 |---------------|---------|-------|
-| Temperatura °C (ya en métrico) | `Math.round(temp)` | `formatTemperature()` |
+| Temperatura °C → unidad elegida | El store guarda °C sin redondear; al mostrar: `Math.round(c)` o `Math.round(c × 9/5 + 32)` | `formatTemperature(celsius, unit)` |
 | Viento m/s→km/h | `Math.round(speed * 3.6)` | inline |
 | Hora Unix→`HH:MM` (hora local de la ciudad) | `new Date((ts + timezone) * 1000)` + getters UTC | `formatTime()` |
 | Día Unix→`LUN` (hora local de la ciudad) | `days[date.getUTCDay()]` | `getDayName()` |
@@ -138,8 +138,11 @@ Las respuestas crudas se transforman en `ProcessedWeather` dentro de `fetchWeath
 type ProcessedWeather = {
   name: string;           // Ciudad
   countryCode: string;    // País (ISO)
-  temp: number;           // °C actual
-  feels_like: number;     // °C sensación
+  lat: number;
+  lon: number;
+  details: WeatherDetails; // amanecer, atardecer, visibilidad, mín./máx.
+  temp: number;           // °C actual, sin redondear
+  feels_like: number;     // °C sensación, sin redondear
   description: string;    // "cielo despejado"
   humidity: number;       // %
   windSpeed: number;      // km/h
@@ -147,7 +150,8 @@ type ProcessedWeather = {
   pressure: number;       // hPa
   airQuality: AirQuality; // { aqi, label }
   hourly: HourlyForecast[]; // 8 items (24h)
-  daily: DailyForecast[];   // 5 días
+  daily: DailyForecast[];   // hasta 5 días completos
+  updatedAt: number;        // ms, momento de la descarga
 };
 ```
 

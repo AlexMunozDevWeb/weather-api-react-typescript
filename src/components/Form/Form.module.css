@@ -97,6 +97,62 @@
   background-color: var(--surface-container);
 }
 
+.fieldLabel {
+  color: var(--on-surface-variant);
+}
+
+/* Favorite cities: quick-access chips */
+.favorites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+}
+
+.favorite {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-color);
+  border-radius: var(--rounded-element);
+  background-color: var(--surface-container-low);
+  overflow: hidden;
+}
+
+.favoriteBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 1.3rem;
+  color: var(--on-surface);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.favoriteBtn:hover:not(:disabled) {
+  background-color: var(--surface-container-high);
+  color: var(--primary);
+}
+
+.favoriteCountry {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 1rem;
+  color: var(--on-surface-variant);
+}
+
+.favoriteRemove {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--on-surface-variant);
+  border-left: 1px solid var(--border-color);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.favoriteRemove:hover {
+  color: var(--primary);
+  background-color: var(--surface-container-high);
+}
+
 /* City input + suggestions dropdown */
 .cityField {
   position: relative;
