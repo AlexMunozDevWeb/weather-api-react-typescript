@@ -161,7 +161,7 @@ Los valores JSON se validan con Zod al leerlos: una entrada corrupta se ignora. 
 | Medida | Implementación |
 |--------|---------------|
 | API key validation | `getAppId()` lanza error claro si falta `VITE_API_KEY_WEATHER_APP` |
-| Security headers | `X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection`, `Referrer-Policy`, `Strict-Transport-Security` en `vite.config.ts` |
+| Security headers | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` en `vite.config.ts`; Content-Security-Policy en preview (ver `docs/deployment.md`) |
 | .gitignore | `.env` y `.env.*` excluidos (excepto `.env.example`) |
 | AbortController | Cancela requests duplicados al buscar consecutivamente |
 | Error Boundary | Captura errores de render, muestra UI de fallback |
@@ -189,13 +189,14 @@ Los valores JSON se validan con Zod al leerlos: una entrada corrupta se ignora. 
 | Paquete | Versión | Uso |
 |---------|---------|-----|
 | `react` / `react-dom` | 18.3.1 | UI library |
-| `zustand` | 5.0.14 | State management |
-| `axios` | 1.7.9 | HTTP client |
-| `zod` | 3.24.2 | Schema validation |
-| `lucide-react` | 1.21.0 | Iconografía |
-| `vite` | 6.0.0 | Build tool |
-| `typescript` | 5.6.2 | Type checking |
-| `@vitejs/plugin-react-swc` | 3.5.0 | SWC compiler |
+| `zustand` | 5.1.0 | State management |
+| `axios` | 1.22.0 | HTTP client |
+| `zod` | 3.25.76 | Schema validation |
+| `lucide-react` | 1.94.0 | Iconografía |
+| `vite` | 6.4.6 | Build tool |
+| `typescript` | 5.6.3 | Type checking |
+| `@vitejs/plugin-react-swc` | 3.11.0 | SWC compiler |
+| `vitest` | 4.1.12 | Tests unitarios (dev) |
 
 ## Convenciones
 

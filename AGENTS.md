@@ -7,9 +7,11 @@
 | `npm run dev`     | Vite dev server                                      |
 | `npm run build`   | `tsc -b && vite build` (typecheck first, then build) |
 | `npm run lint`    | ESLint flat config on all `*.ts,*.tsx`               |
-| `npm run preview` | Vite preview of built output                         |
+| `npm test`        | Vitest, single run (`src/**/*.test.ts`, Node env)    |
+| `npm run test:watch` | Vitest in watch mode                              |
+| `npm run preview` | Vite preview of built output (with CSP headers)      |
 
-No test framework is configured (no test deps in package.json).
+Requires Node ≥ 20 (Vitest 4). CI (`.github/workflows/ci.yml`) runs lint, tests and build on pushes to `main` and on PRs.
 
 ## Stack
 
@@ -57,7 +59,9 @@ No test framework is configured (no test deps in package.json).
 ## Gotchas
 
 - `.env` IS in `.gitignore` (only `.env.example` is tracked). Contains a real API key locally — do not commit secrets.
-- No `npm test` equivalent exists; no test infrastructure.
+- Tests mock `axios.get`, stub `VITE_API_KEY_WEATHER_APP` with `vi.stubEnv`, fake only `Date`, and install an in-memory `localStorage` via `vi.hoisted` before importing the store. No React component tests (no Testing Library).
+- `vite preview` sends a Content-Security-Policy (`contentSecurityPolicy` in `vite.config.ts`). If you add an external origin (API, tiles, fonts…), add it there and in `docs/deployment.md`. `vite dev` has no CSP (hot reload needs inline scripts).
+- `npm audit` still reports Zod 3 (fixed only in Zod 4, a major upgrade not done yet).
 - Extra docs live in `docs/` (architecture, api, components, deployment).
 
 ## Agent Rules
@@ -68,4 +72,4 @@ No test framework is configured (no test deps in package.json).
 - Respect the current component folder structure.
 - Keep all UI text in Spanish.
 - Maintain strict TypeScript compatibility.
-- Run `npm run build` before considering a task complete.
+- Run `npm run lint`, `npm test` and `npm run build` before considering a task complete.
