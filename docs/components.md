@@ -48,7 +48,7 @@ Componente raíz. Orquesta layout general.
 
 **Lógica de error:**
 ```typescript
-const errorMessage = error || (notFound ? "Ciudad No Encontrada. Intente de nuevo." : null);
+const errorMessage = error || (notFound ? "Ciudad no encontrada. Intenta de nuevo." : null);
 ```
 Separa el caso "ciudad no encontrada" de errores de red.
 
@@ -71,8 +71,8 @@ Barra de navegación superior fija con glassmorphism (`backdrop-filter: blur`).
 **Elementos:**
 - Botón búsqueda (`Search` icon)
 - Logo "SKYCAST"
-- Links FORECAST/RADAR (ocultos en móvil)
-- Toggle de tema con icono contextual (`Flame` / `Compass`)
+- Links PRONÓSTICO/RADAR (ocultos en móvil)
+- Toggle de tema con icono contextual (`Flame` / `Compass`) y etiqueta CARMESÍ / AZUL ÉLITE
 - Botones simulados Notificaciones/Configuración
 
 ---
@@ -141,7 +141,7 @@ Panel principal con layout bento grid. 5 secciones renderizadas inline.
 - Grid: `span 4` desktop / `span 12` móvil.
 
 #### 3. Hourly Forecast
-- Timeline horizontal scrolleable, 8 items (24h). Primer item: "NOW".
+- Timeline horizontal scrolleable, 8 items (24h). Primer item: "AHORA".
 - Grid: `span 12`.
 
 #### 4. Radar Canvas
@@ -153,6 +153,7 @@ Panel principal con layout bento grid. 5 secciones renderizadas inline.
 
 #### 5. 5-Day Outlook
 - Lista vertical: día, ícono, temp_max, temp_min.
+- Solo incluye días con al menos 4 tramos de 3 h (medio día) de datos; el título muestra el número real de días ("PRÓXIMOS N DÍAS").
 - Grid: `span 6` desktop / `span 12` móvil.
 
 **Funciones auxiliares (fuera del componente):**
@@ -183,9 +184,9 @@ Mensaje de error con ícono `AlertCircle` y `role="alert"`.
 
 Navegación inferior fija, solo visible en `< 768px`.
 
-- **Forecast** → `#forecast`
+- **Pronóstico** → `#forecast`
 - **Radar** → `#radar`
-- **Search** → abre modal
+- **Buscar** → abre modal
 
 ## FAB Button (inline en App.tsx)
 

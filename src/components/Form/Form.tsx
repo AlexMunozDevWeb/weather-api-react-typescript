@@ -93,7 +93,7 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
       await fetchWeather(search);
       onClose();
     } catch {
-      setAlert("No se pudo obtener el clima. Intente de nuevo.");
+      setAlert("No se pudo obtener el clima. Intenta de nuevo.");
     } finally {
       setIsSubmitting(false);
     }
@@ -144,7 +144,7 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
                 onChange={handleChange}
                 required
               >
-                <option value=""> -- Seleccione un país -- </option>
+                <option value=""> -- Selecciona un país -- </option>
                 {countries.map((country) => (
                   <option key={country.code} value={country.code}>
                     {country.name}

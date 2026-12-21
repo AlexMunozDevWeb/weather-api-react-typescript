@@ -34,7 +34,7 @@ export const Header = ({
             className={`${styles.navLink} ${styles.activeLink}`}
             href="#forecast"
           >
-            FORECAST
+            PRONÓSTICO
           </a>
           <a className={styles.navLink} href="#radar">
             RADAR
@@ -46,18 +46,18 @@ export const Header = ({
           <button
             className={`${styles.themeButton} ${activeTheme === "crimson" ? styles.crimsonActive : styles.eliteActive}`}
             onClick={onToggleTheme}
-            title={`Cambiar a tema ${activeTheme === "crimson" ? "Elite Blue" : "Crimson"}`}
+            title={`Cambiar a tema ${activeTheme === "crimson" ? "Azul Élite" : "Carmesí"}`}
             aria-label="Cambiar tema"
           >
             {activeTheme === "crimson" ? (
               <>
                 <Flame size={16} className={styles.themeIcon} />
-                <span className={styles.themeText}>CRIMSON</span>
+                <span className={styles.themeText}>CARMESÍ</span>
               </>
             ) : (
               <>
                 <Compass size={16} className={styles.themeIcon} />
-                <span className={styles.themeText}>ELITE BLUE</span>
+                <span className={styles.themeText}>AZUL ÉLITE</span>
               </>
             )}
           </button>

@@ -31,7 +31,7 @@ function App() {
     fetchWeather({ city: "Madrid", country: "ES" });
   }, [fetchWeather]);
 
-  const errorMessage = error || (notFound ? "Ciudad No Encontrada. Intente de nuevo." : null);
+  const errorMessage = error || (notFound ? "Ciudad no encontrada. Intenta de nuevo." : null);
 
   return (
     <>
@@ -73,7 +73,7 @@ function App() {
         <a href="#forecast" className={styles.bottomNavBtn}>
           <Compass size={20} />
           <span className={`font-label-caps ${styles.bottomNavLabel}`}>
-            Forecast
+            Pronóstico
           </span>
         </a>
         <a href="#radar" className={styles.bottomNavBtn}>
@@ -88,7 +88,7 @@ function App() {
         >
           <Search size={20} />
           <span className={`font-label-caps ${styles.bottomNavLabel}`}>
-            Search
+            Buscar
           </span>
         </button>
       </nav>
