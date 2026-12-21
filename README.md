@@ -37,11 +37,12 @@ https://weather-react-tscript.netlify.app/
 - Zod para validación de respuestas
 - CSS Modules
 - Lucide React para iconografía
+- Vitest para tests unitarios
 
 ## Requisitos previos
 
-- Node.js 18 o superior
-- npm 9 o superior
+- Node.js 20 o superior
+- npm 10 o superior
 - Una clave API de OpenWeatherMap
 
 ## Inicialización del proyecto
@@ -86,6 +87,7 @@ https://weather-react-tscript.netlify.app/
 - `npm run dev` Inicia el entorno de desarrollo.
 - `npm run build` Compila la aplicación para producción (`tsc -b` + `vite build`, incluye el chequeo de tipos).
 - `npm run lint` Ejecuta ESLint sobre el proyecto.
+- `npm test` Ejecuta los tests unitarios con Vitest (`npm run test:watch` para modo observación).
 - `npm run preview` Sirve la build generada localmente.
 - `npm run opencode` Lanza la CLI de opencode cargando las variables de `.env` (requiere `opencode` instalado; `STITCH_API_KEY` es opcional y solo se usa para el MCP de Stitch).
 
