@@ -4,7 +4,7 @@ Aplicación web de clima construida con React, TypeScript y Vite que muestra inf
 
 https://weather-react-tscript.netlify.app/
 
-<img width="1292" height="807" alt="image" src="https://github.com/user-attachments/assets/4868f781-fa3c-434f-86bb-5bedfe14c4ee" />
+<img width="1586" height="1220" alt="image" src="https://github.com/user-attachments/assets/236d9851-7282-46e2-89f2-1e54774c51f6" />
 
 ## Características principales
 
