@@ -2,12 +2,29 @@ import { create } from "zustand";
 import axios from "axios";
 import { z } from "zod";
 import type { SearchType, ProcessedWeather } from "../types";
-import { formatTemperature, formatTime, getDayName, getAqiLabel } from "../utils";
+import {
+  formatTemperature,
+  formatTime,
+  getDayName,
+  getAqiLabel,
+  getCityDateKey,
+} from "../utils";
 
 // Zod validation schemas — TS types inferred from these
+const GeoSchema = z.array(
+  z.object({
+    name: z.string(),
+    lat: z.number(),
+    lon: z.number(),
+    country: z.string(),
+    local_names: z.record(z.string()).optional(),
+  })
+);
+
 const WeatherSchema = z.object({
   name: z.string(),
   dt: z.number(),
+  timezone: z.number(), // desplazamiento respecto a UTC, en segundos
   main: z.object({
     temp: z.number(),
     feels_like: z.number(),
@@ -69,6 +86,8 @@ const AirPollutionSchema = z.object({
 
 type ForecastRaw = z.infer<typeof ForecastSchema>;
 
+const INVALID_FORMAT_MESSAGE = "La respuesta del servidor no tiene un formato válido.";
+
 // API key resolution — fail clearly if missing
 const getAppId = (): string => {
   const id = import.meta.env.VITE_API_KEY_WEATHER_APP;
@@ -78,6 +97,44 @@ const getAppId = (): string => {
     );
   }
   return id;
+};
+
+type ErrorState = { error: string | null; notFound: boolean };
+
+// Traduce cualquier error a un mensaje en español para la UI
+const resolveError = (err: unknown): ErrorState => {
+  if (axios.isAxiosError(err)) {
+    const status = err.response?.status;
+    if (status === undefined) {
+      return {
+        error: "No se pudo conectar con el servicio del clima. Revisa tu conexión a internet.",
+        notFound: false,
+      };
+    }
+    if (status === 404) return { error: null, notFound: true };
+    if (status === 401) {
+      return {
+        error: "La API key de OpenWeatherMap no es válida o aún no está activa.",
+        notFound: false,
+      };
+    }
+    if (status === 429) {
+      return {
+        error: "Se alcanzó el límite de consultas a la API. Intenta de nuevo en unos minutos.",
+        notFound: false,
+      };
+    }
+    if (status >= 500) {
+      return {
+        error: "El servicio del clima no está disponible en este momento. Intenta más tarde.",
+        notFound: false,
+      };
+    }
+    return { error: "No se pudo obtener el clima. Intenta de nuevo.", notFound: false };
+  }
+
+  if (err instanceof Error) return { error: err.message, notFound: false };
+  return { error: "No se pudo obtener el clima. Intenta de nuevo.", notFound: false };
 };
 
 interface WeatherStore {
@@ -99,6 +156,17 @@ interface WeatherStore {
 // Active AbortController for cancelling in-flight requests
 let activeController: AbortController | null = null;
 
+// Cancels any in-flight request and registers a new one as active
+const startRequest = (): AbortController => {
+  activeController?.abort();
+  const controller = new AbortController();
+  activeController = controller;
+  return controller;
+};
+
+const isStale = (controller: AbortController) =>
+  controller.signal.aborted || controller !== activeController;
+
 const fetchWeatherDetails = async (
   lat: number,
   lon: number,
@@ -109,12 +177,12 @@ const fetchWeatherDetails = async (
   const appId = getAppId();
 
   const base = "https://api.openweathermap.org/data/2.5";
-  const params = `lat=${lat}&lon=${lon}&appid=${appId}`;
+  const params = { lat, lon, appid: appId, units: "metric", lang: "es" };
 
   const [weatherRes, forecastRes, pollutionRes] = await Promise.all([
-    axios.get(`${base}/weather?${params}`, { signal }),
-    axios.get(`${base}/forecast?${params}`, { signal }),
-    axios.get(`${base}/air_pollution?${params}`, { signal }),
+    axios.get(`${base}/weather`, { params, signal }),
+    axios.get(`${base}/forecast`, { params, signal }),
+    axios.get(`${base}/air_pollution`, { params: { lat, lon, appid: appId }, signal }),
   ]);
 
   const weatherParsed = WeatherSchema.safeParse(weatherRes.data);
@@ -122,46 +190,44 @@ const fetchWeatherDetails = async (
   const pollutionParsed = AirPollutionSchema.safeParse(pollutionRes.data);
 
   if (!weatherParsed.success || !forecastParsed.success || !pollutionParsed.success) {
-    throw new Error("La respuesta del servidor no tiene un formato válido.");
+    throw new Error(INVALID_FORMAT_MESSAGE);
   }
 
   const wData = weatherParsed.data;
   const fData = forecastParsed.data;
   const pData = pollutionParsed.data;
+  const tz = wData.timezone;
 
-  // Process hourly (next 24 hours at 3h intervals)
+  // Process hourly (next 24 hours at 3h intervals), in the city's local time
   const hourly = fData.list.slice(0, 8).map((item) => ({
-    time: formatTime(item.dt),
+    time: formatTime(item.dt, tz),
     temp: formatTemperature(item.main.temp),
     icon: item.weather[0]?.icon || "01d",
     description: item.weather[0]?.description || "Clima",
   }));
 
-  // Process daily forecast (grouping by date)
+  // Process daily forecast, grouping by the city's local date
   const dailyMap: { [dateStr: string]: ForecastRaw["list"] } = {};
   fData.list.forEach((item) => {
-    const dateStr = item.dt_txt.split(" ")[0];
+    const dateStr = getCityDateKey(item.dt, tz);
     if (!dailyMap[dateStr]) {
       dailyMap[dateStr] = [];
     }
     dailyMap[dateStr].push(item);
   });
 
-  // Use local date of the queried city (offset by timezone from API dt)
-  const nowUtcMs = Date.now();
-  const todayStr = new Date(nowUtcMs).toLocaleDateString("sv-SE"); // "YYYY-MM-DD" in local TZ
+  const todayStr = getCityDateKey(Math.floor(Date.now() / 1000), tz);
 
   const daily = Object.entries(dailyMap)
     .filter(([dateStr]) => dateStr !== todayStr)
     .slice(0, 5)
     .map(([dateStr, items]) => {
-      const temps = items.map((i) => i.main.temp);
-      const temp_min = Math.min(...temps);
-      const temp_max = Math.max(...temps);
+      const temp_min = Math.min(...items.map((i) => i.main.temp_min));
+      const temp_max = Math.max(...items.map((i) => i.main.temp_max));
       const midItem = items[Math.floor(items.length / 2)] || items[0];
 
       return {
-        dayName: getDayName(midItem.dt),
+        dayName: getDayName(midItem.dt, tz),
         temp_min: formatTemperature(temp_min),
         temp_max: formatTemperature(temp_max),
         icon: midItem.weather[0]?.icon || "01d",
@@ -178,6 +244,7 @@ const fetchWeatherDetails = async (
     temp: formatTemperature(wData.main.temp),
     feels_like: formatTemperature(wData.main.feels_like),
     description: wData.weather[0]?.description || "despejado",
+    icon: wData.weather[0]?.icon || "01d",
     humidity: wData.main.humidity,
     windSpeed: Math.round(wData.wind.speed * 3.6),
     clouds: wData.clouds.all,
@@ -213,73 +280,92 @@ export const useWeatherStore = create<WeatherStore>((set, get) => ({
   setSearchOpen: (isSearchOpen) => set({ isSearchOpen }),
 
   fetchWeather: async (search) => {
-    // Cancel any in-flight request
-    if (activeController) {
-      activeController.abort();
-    }
-    const controller = new AbortController();
-    activeController = controller;
-
+    const controller = startRequest();
     set({ loading: true, notFound: false, error: null });
 
     try {
       const appId = getAppId();
-      const query = search.country
-        ? `${encodeURIComponent(search.city)},${encodeURIComponent(search.country)}`
-        : encodeURIComponent(search.city);
+      const q = search.country ? `${search.city},${search.country}` : search.city;
 
-      const geoUrl = `https://api.openweathermap.org/geo/1.0/direct?q=${query}&limit=1&appid=${appId}`;
-      const { data } = await axios.get(geoUrl, { signal: controller.signal });
+      const { data } = await axios.get("https://api.openweathermap.org/geo/1.0/direct", {
+        params: { q, limit: 1, appid: appId },
+        signal: controller.signal,
+      });
 
-      if (!data || data.length === 0) {
-        set({ notFound: true, weather: null, loading: false });
+      const geoParsed = GeoSchema.safeParse(data);
+      if (!geoParsed.success) throw new Error(INVALID_FORMAT_MESSAGE);
+
+      const place = geoParsed.data[0];
+      if (!place) {
+        if (isStale(controller)) return;
+        set({ notFound: true, error: null, weather: null, loading: false });
         return;
       }
 
-      const { lat, lon, name, country } = data[0];
-      const processed = await fetchWeatherDetails(lat, lon, name, country, controller.signal);
-      set({ weather: processed, error: null, loading: false });
+      const name = place.local_names?.es ?? place.name;
+      const processed = await fetchWeatherDetails(
+        place.lat,
+        place.lon,
+        name,
+        place.country,
+        controller.signal
+      );
+      if (isStale(controller)) return;
+      set({ weather: processed, error: null, notFound: false, loading: false });
     } catch (err) {
-      if (axios.isCancel(err)) return;
-      const errMsg = err instanceof Error ? err.message : "No se pudo obtener el clima.";
-      const isNotFound = !errMsg.includes("formato válido") && !errMsg.includes("network");
-      set({
-        notFound: isNotFound,
-        weather: null,
-        error: errMsg,
-        loading: false,
-      });
+      if (axios.isCancel(err) || isStale(controller)) return;
+      set({ ...resolveError(err), weather: null, loading: false });
     }
   },
 
   fetchWeatherByLocation: () => {
     if (!navigator.geolocation) {
-      set({ error: "La geolocalización no es soportada por tu navegador." });
+      set({
+        error: "La geolocalización no es soportada por tu navegador.",
+        notFound: false,
+      });
       return;
     }
 
-    // Cancel any in-flight request
-    if (activeController) {
-      activeController.abort();
-    }
-    const controller = new AbortController();
-    activeController = controller;
+    const controller = startRequest();
+    set({ loading: true, notFound: false, error: null });
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
-        set({ loading: true, notFound: false, error: null });
+        if (isStale(controller)) return;
         const { latitude, longitude } = position.coords;
         try {
-          const processed = await fetchWeatherDetails(latitude, longitude, "", "", controller.signal);
-          set({ weather: processed, error: null, loading: false });
+          const processed = await fetchWeatherDetails(
+            latitude,
+            longitude,
+            "",
+            "",
+            controller.signal
+          );
+          if (isStale(controller)) return;
+          set({ weather: processed, error: null, notFound: false, loading: false });
         } catch (err) {
-          if (axios.isCancel(err)) return;
-          set({ error: "No se pudo obtener el clima para tu ubicación.", loading: false });
+          if (axios.isCancel(err) || isStale(controller)) return;
+          const { error } = resolveError(err);
+          set({
+            error: error ?? "No se pudo obtener el clima para tu ubicación.",
+            notFound: false,
+            loading: false,
+          });
         }
       },
-      () => {
-        set({ error: "Permiso de ubicación denegado o no disponible." });
-      }
+      (geoError) => {
+        if (isStale(controller)) return;
+        set({
+          error:
+            geoError.code === geoError.PERMISSION_DENIED
+              ? "Permiso de ubicación denegado. Actívalo en tu navegador para usar esta función."
+              : "No se pudo determinar tu ubicación. Intenta de nuevo.",
+          notFound: false,
+          loading: false,
+        });
+      },
+      { timeout: 10000 }
     );
   },
 }));

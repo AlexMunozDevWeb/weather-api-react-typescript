@@ -38,14 +38,16 @@ GET /geo/1.0/direct?q={city},{country}&limit=1&appid={appId}
 [{ "name": "Madrid", "lat": 40.4165, "lon": -3.70256, "country": "ES" }]
 ```
 
-**Manejo:** Array vacío → `notFound: true`. Excepción → mensaje de error.
+**Validado con:** `GeoSchema` (Zod). Se usa `local_names.es` como nombre si existe.
+
+**Manejo:** Array vacío o HTTP 404 → `notFound: true`. Otros errores → mensaje en español vía `resolveError()` (sin conexión, 401 API key inválida, 429 límite de consultas, 5xx servicio caído).
 
 ---
 
 ### 2. Clima Actual
 
 ```
-GET /data/2.5/weather?lat={lat}&lon={lon}&appid={appId}
+GET /data/2.5/weather?lat={lat}&lon={lon}&appid={appId}&units=metric&lang=es
 ```
 
 **Validado con:** `WeatherSchema` (Zod)
@@ -54,7 +56,8 @@ GET /data/2.5/weather?lat={lat}&lon={lon}&appid={appId}
 {
   "name": "Madrid",
   "dt": 1700000000,
-  "main": { "temp": 283.15, "feels_like": 280.5, "humidity": 65, "pressure": 1013 },
+  "timezone": 3600,
+  "main": { "temp": 10.0, "feels_like": 7.35, "humidity": 65, "pressure": 1013 },
   "wind": { "speed": 3.5 },
   "clouds": { "all": 20 },
   "sys": { "country": "ES", "sunrise": 1700000000, "sunset": 1700040000 },
@@ -67,7 +70,7 @@ GET /data/2.5/weather?lat={lat}&lon={lon}&appid={appId}
 ### 3. Pronóstico 5 días / 3 horas
 
 ```
-GET /data/2.5/forecast?lat={lat}&lon={lon}&appid={appId}
+GET /data/2.5/forecast?lat={lat}&lon={lon}&appid={appId}&units=metric&lang=es
 ```
 
 **Validado con:** `ForecastSchema` (Zod)
@@ -77,7 +80,7 @@ GET /data/2.5/forecast?lat={lat}&lon={lon}&appid={appId}
   "list": [{
     "dt": 1700000000,
     "dt_txt": "2024-01-15 12:00:00",
-    "main": { "temp": 283.15, "temp_min": 280.0, "temp_max": 286.0 },
+    "main": { "temp": 10.0, "temp_min": 6.85, "temp_max": 12.85 },
     "weather": [{ "main": "Clouds", "description": "nubes dispersas", "icon": "03d" }]
   }]
 }
@@ -111,10 +114,10 @@ Las respuestas crudas se transforman en `ProcessedWeather` dentro de `fetchWeath
 
 | Transformación | Fórmula | Utils |
 |---------------|---------|-------|
-| Temperatura K→°C | `Math.round(temp - 273.15)` | `formatTemperature()` |
+| Temperatura °C (ya en métrico) | `Math.round(temp)` | `formatTemperature()` |
 | Viento m/s→km/h | `Math.round(speed * 3.6)` | inline |
-| Hora Unix→`HH:MM` | `new Date(ts * 1000)` | `formatTime()` |
-| Día Unix→`MON` | `days[date.getDay()]` | `getDayName()` |
+| Hora Unix→`HH:MM` (hora local de la ciudad) | `new Date((ts + timezone) * 1000)` + getters UTC | `formatTime()` |
+| Día Unix→`MON` (hora local de la ciudad) | `days[date.getUTCDay()]` | `getDayName()` |
 | AQI num→label | switch 1-5 | `getAqiLabel()` |
 
 ### Pronóstico horario
@@ -124,10 +127,10 @@ Las respuestas crudas se transforman en `ProcessedWeather` dentro de `fetchWeath
 
 ### Pronóstico diario
 
-- Items agrupados por fecha (`dt_txt.split(" ")[0]`).
-- Se excluye el día actual usando `toLocaleDateString("sv-SE")` para formato `YYYY-MM-DD`.
+- Items agrupados por fecha local de la ciudad (`getCityDateKey(dt, timezone)`).
+- Se excluye el día actual de la ciudad (no del navegador).
 - Se toman los primeros 5 días.
-- Para cada día: `temp_min` (mínimo del grupo), `temp_max` (máximo), ícono del item del medio.
+- Para cada día: `temp_min` (mínimo de los `temp_min` del grupo), `temp_max` (máximo de los `temp_max`), ícono del item del medio.
 
 ## Estructura `ProcessedWeather`
 

@@ -12,6 +12,7 @@ export type Country = {
 export type WeatherRaw = {
   name: string;
   dt: number;
+  timezone: number; // Shift from UTC in seconds
   main: {
     temp: number;
     feels_like: number;
@@ -93,6 +94,7 @@ export type ProcessedWeather = {
   temp: number;
   feels_like: number;
   description: string;
+  icon: string; // Current conditions icon code, e.g. "01d"
   humidity: number;
   windSpeed: number;
   clouds: number;
