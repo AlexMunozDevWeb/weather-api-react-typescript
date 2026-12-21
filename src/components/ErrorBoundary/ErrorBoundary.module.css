@@ -1,0 +1,65 @@
+/* Fallbacks keep the screen readable even if theme variables failed to load */
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px;
+  text-align: center;
+  font-family: "Geist", sans-serif;
+  background-color: var(--bg-app, #121414);
+  color: var(--on-surface, #e3e2e2);
+}
+
+.icon {
+  color: #fbbf24;
+  margin-bottom: 16px;
+}
+
+.title {
+  font-size: 2.4rem;
+  margin-bottom: 8px;
+}
+
+.text {
+  font-size: 1.4rem;
+  color: var(--on-surface-variant, #c4c7c7);
+  margin-bottom: 24px;
+  max-width: 480px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.primaryBtn,
+.secondaryBtn {
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.primaryBtn {
+  background-color: var(--primary, #e11d48);
+  color: #fff;
+  border: none;
+  font-weight: 700;
+}
+
+.secondaryBtn {
+  background-color: transparent;
+  color: var(--on-surface, #e3e2e2);
+  border: 1px solid var(--border-color, #262626);
+  font-weight: 600;
+}
+
+.primaryBtn:hover,
+.secondaryBtn:hover {
+  filter: brightness(1.15);
+}

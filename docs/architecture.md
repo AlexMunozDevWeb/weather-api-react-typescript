@@ -14,7 +14,8 @@ index.html
                  ├─ <a> SkipNav          (accesibilidad, oculto visualmente)
                  ├─ Header               (barra de navegación superior)
                  ├─ Form                 (modal de búsqueda con focus trap y sugerencias)
-                 ├─ <main>               (aria-live="polite")
+                 ├─ <p role="status">    (anuncios para lectores de pantalla)
+                 ├─ <main>               (aria-busy durante la carga)
                  │    ├─ Spinner         (estado de carga)
                  │    ├─ Alert           (errores / ciudad no encontrada)
                  │    └─ Dashboard       (bento grid con 5 secciones)
@@ -81,7 +82,7 @@ index.html
 ```
 weather-api-react-typescript/
 ├── public/
-│   └── bg_clima.jpg
+│   └── favicon.svg
 ├── src/
 │   ├── components/
 │   │   ├── Alert/
@@ -91,7 +92,8 @@ weather-api-react-typescript/
 │   │   │   ├── Dashboard.tsx
 │   │   │   └── Dashboard.module.css
 │   │   ├── ErrorBoundary/
-│   │   │   └── ErrorBoundary.tsx
+│   │   │   ├── ErrorBoundary.tsx
+│   │   │   └── ErrorBoundary.module.css
 │   │   ├── Form/
 │   │   │   ├── Form.tsx
 │   │   │   └── Form.module.css
@@ -154,7 +156,7 @@ Dos temas definidos como CSS Custom Properties en `src/index.css`:
 | Error Boundary | Captura errores de render, muestra UI de fallback |
 | Focus trap | Modal Form atrapa foco con Tab y cierra con Escape |
 | Skip-nav | Link oculto para usuarios de teclado |
-| aria-live | Regiones dinámicas anuncian cambios a screen readers |
+| Región de estado | Región `role="status"` oculta visualmente que anuncia "Cargando el clima…" / "Mostrando el clima de …"; `aria-busy` en `<main>` durante la carga |
 | Sin console.error | Eliminados de producción |
 
 ## TypeScript Configuration
@@ -179,8 +181,6 @@ Dos temas definidos como CSS Custom Properties en `src/index.css`:
 | `zustand` | 5.0.14 | State management |
 | `axios` | 1.7.9 | HTTP client |
 | `zod` | 3.24.2 | Schema validation |
-| `tailwindcss` | 4.3.1 | Utility CSS |
-| `@tailwindcss/vite` | 4.3.1 | Vite plugin |
 | `lucide-react` | 1.21.0 | Iconografía |
 | `vite` | 6.0.0 | Build tool |
 | `typescript` | 5.6.2 | Type checking |
@@ -190,6 +190,6 @@ Dos temas definidos como CSS Custom Properties en `src/index.css`:
 
 - **UI en español** — todo texto visible en español.
 - **PascalCase** para archivos de componentes, **camelCase** para utilities.
-- **CSS Modules** para estilos de componentes, **Tailwind** solo para utilidades auxiliares tipográficas.
+- **CSS Modules** para estilos de componentes; utilidades tipográficas globales en `src/index.css`.
 - **Sin path aliases** — todas las importaciones son relativas.
 - **Zod schemas** con tipos inferidos (`z.infer`) — la fuente de verdad para tipos raw de API.

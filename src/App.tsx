@@ -48,6 +48,13 @@ function App() {
 
   const errorMessage = error || (notFound ? "Ciudad no encontrada. Intenta de nuevo." : null);
 
+  // Short status for screen readers; errors are announced separately by <Alert role="alert">
+  const statusMessage = loading
+    ? "Cargando el clima…"
+    : weather
+      ? `Mostrando el clima de ${weather.name}, ${weather.countryCode}.`
+      : "";
+
   return (
     <>
       <a href="#main-content" className={styles.skipNav}>
@@ -66,11 +73,15 @@ function App() {
         fetchWeather={fetchWeather}
       />
 
-      <main id="main-content" className={styles.main} aria-live="polite">
+      <p className={styles.srOnly} role="status">
+        {statusMessage}
+      </p>
+
+      <main id="main-content" className={styles.main} aria-busy={loading}>
         {loading && <Spinner />}
 
         {!loading && errorMessage && (
-          <div className={styles.centerMsg} role="alert">
+          <div className={styles.centerMsg}>
             <Alert>{errorMessage}</Alert>
             <button
               className={styles.retryBtn}

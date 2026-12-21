@@ -121,7 +121,7 @@ export default function Dashboard({ weather }: DashboardProps) {
             <Wind className={styles.metricIcon} size={20} />
           </div>
 
-          <div className={styles.metricItem} style={{ borderBottom: "none", paddingBottom: 0 }}>
+          <div className={styles.metricItem}>
             <div>
               <p className="font-label-caps var-label">PRESIÓN</p>
               <h3 className={`${styles.metricVal} font-headline`}>{weather.pressure} hPa</h3>
@@ -188,7 +188,7 @@ export default function Dashboard({ weather }: DashboardProps) {
 
       {/* 5. Daily Outlook List */}
       <div className={`${styles.card} ${styles.outlookCard}`} id="forecast">
-        <p className="font-label-caps var-label mb-6">{`PRÓXIMOS ${weather.daily.length} DÍAS`}</p>
+        <p className={`font-label-caps var-label ${styles.outlookTitle}`}>{`PRÓXIMOS ${weather.daily.length} DÍAS`}</p>
         <div className={styles.outlookList}>
           {weather.daily.map((day) => (
             <div key={day.dateStr} className={styles.outlookRow}>

@@ -18,16 +18,15 @@ No test framework is configured (no test deps in package.json).
 - **State**: Zustand (`src/store/useWeatherStore.ts`)
 - **HTTP**: axios
 - **Validation**: Zod (schemas co-located in store file)
-- **CSS**: Tailwind v4 (via `@tailwindcss/vite` plugin) + CSS Modules (`.module.css`)
+- **CSS**: CSS Modules (`.module.css`) + global `src/index.css`. Tailwind was removed (it was installed but never loaded); do not reintroduce it unless requested
 
 ## Architecture
 
 - **Entrypoint**: `index.html` → `src/main.tsx` → `App.tsx`
 - **Component pattern**: `src/components/ComponentName/ComponentName.tsx` + co-located `ComponentName.module.css`
-- **Types**: All in `src/types/index.ts` (`ProcessedWeather`, `SearchType`, raw API types)
+- **Types**: App types in `src/types/index.ts` (`ProcessedWeather`, `SearchType`, `GeoPlace`…). Raw API types are NOT duplicated there: infer them from the Zod schemas in the store (`z.infer`)
 - **Utils**: `src/utils/index.ts` — `formatTemperature` (rounds °C; API is called with `units=metric&lang=es`), `formatTime` / `getDayName` / `getCityDateKey` (take the city's `timezone` offset in seconds and read UTC getters), `getAqiLabel`
 - **Store pattern**: Zustand store holds ALL state (weather, loading, error, theme, search UI) and API-fetching actions
-- **`src/modules/`** is empty (unused directory)
 - **No path aliases** configured in tsconfig
 
 ## Environment
