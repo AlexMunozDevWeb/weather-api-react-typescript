@@ -40,7 +40,7 @@ Componente raíz. Orquesta layout general.
 
 **Efectos:**
 1. Sincroniza `document.body.className` con el tema activo.
-2. Carga clima de Madrid (ciudad por defecto) al montar.
+2. Al montar llama `loadInitialWeather()`: recarga la última ciudad vista o, la primera vez, Madrid.
 
 **Accesibilidad:**
 - Skip-nav link (`<a href="#main-content">`).
@@ -69,11 +69,14 @@ Barra de navegación superior fija con glassmorphism (`backdrop-filter: blur`).
 | `onSearchClick` | `() => void` | Abre modal de búsqueda |
 | `activeTheme` | `"crimson" \| "elite"` | Tema activo |
 | `onToggleTheme` | `() => void` | Alterna tema |
+| `unit` | `"C" \| "F"` | Unidad de temperatura activa |
+| `onToggleUnit` | `() => void` | Alterna °C / °F |
 
 **Elementos:**
 - Botón búsqueda (`Search` icon)
 - Logo "SKYCAST"
 - Links PRONÓSTICO/RADAR (ocultos en móvil)
+- Botón °C / °F (`aria-label` describe la unidad actual y la siguiente)
 - Toggle de tema con icono contextual (`Flame` / `Compass`) y etiqueta CARMESÍ / AZUL ÉLITE
 
 ---
@@ -101,7 +104,9 @@ Modal overlay para búsqueda de ciudad.
 | `isSubmitting` | `boolean` | Spinner de carga del botón |
 | `activeIndex` | `number` | Sugerencia resaltada con el teclado (-1 = ninguna) |
 
-**Del store (selectores):** `suggestions`, `fetchSuggestions`, `clearSuggestions`, `fetchWeatherForPlace`.
+**Del store (selectores):** `suggestions`, `fetchSuggestions`, `clearSuggestions`, `fetchWeatherForPlace`, `favorites`, `removeFavorite`.
+
+**Favoritos:** si hay ciudades guardadas, aparecen como botones sobre el campo de ciudad. Un clic carga esa ciudad; la × la quita de favoritos.
 
 **Sugerencias de ciudad:**
 - Mientras se escribe (mín. 2 caracteres, debounce de 350 ms) se consultan hasta 5 ciudades al geocoding.
@@ -139,11 +144,18 @@ Panel principal con layout bento grid. 5 secciones renderizadas inline.
 | Prop | Tipo | Descripción |
 |------|------|-------------|
 | `weather` | `ProcessedWeather` | Datos a renderizar |
+| `unit` | `"C" \| "F"` | Todas las temperaturas se muestran con `formatTemperature(c, unit)` |
+| `isFavorite` | `boolean` | Si la ciudad mostrada está en favoritos |
+| `onToggleFavorite` | `() => void` | Añade o quita la ciudad de favoritos |
+| `isRefreshing` | `boolean` | Actualización manual en curso |
+| `onRefresh` | `() => void` | Vuelve a descargar el clima de la ciudad actual |
 
 ### Secciones
 
 #### 1. Hero Card
 - Ciudad, país, descripción, temp actual, sensación térmica, ícono.
+- Botón de favorito (estrella, `aria-pressed`), botón de actualizar y "Actualizado HH:MM" (hora local del usuario).
+- Al actualizar, el dashboard sigue visible (no pasa por el spinner) y el icono gira.
 - Acento de color 4px con glow.
 - Grid: `span 8` desktop / `span 12` móvil.
 

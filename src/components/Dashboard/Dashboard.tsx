@@ -3,14 +3,20 @@ import {
   Sun, Moon, Cloud, CloudSun, CloudRain,
   CloudLightning, Snowflake, CloudFog,
   Droplet, Wind, Gauge,
-  Sunrise, Sunset, Eye, Thermometer,
+  Sunrise, Sunset, Eye, Thermometer, Star, RefreshCw,
 } from "lucide-react";
-import type { ProcessedWeather } from "../../types";
+import type { ProcessedWeather, TemperatureUnit } from "../../types";
+import { formatTemperature, formatLocalClock } from "../../utils";
 import Radar from "../Radar/Radar";
 import styles from "./Dashboard.module.css";
 
 type DashboardProps = {
   weather: ProcessedWeather;
+  unit: TemperatureUnit;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
+  isRefreshing: boolean;
+  onRefresh: () => void;
 };
 
 const getWeatherIcon = (iconCode: string, size = 24) => {
@@ -48,9 +54,18 @@ const getAqiClass = (aqi: number, cssModules: typeof styles) => {
   }
 };
 
-export default function Dashboard({ weather }: DashboardProps) {
+export default function Dashboard({
+  weather,
+  unit,
+  isFavorite,
+  onToggleFavorite,
+  isRefreshing,
+  onRefresh,
+}: DashboardProps) {
   const [showDetails, setShowDetails] = useState(false);
   const { details } = weather;
+  const t = (celsius: number) => formatTemperature(celsius, unit);
+  const cityLabel = `${weather.name}, ${weather.countryCode}`;
 
   const detailItems = [
     { label: "AMANECER", value: details.sunrise, icon: <Sunrise size={20} /> },
@@ -63,7 +78,7 @@ export default function Dashboard({ weather }: DashboardProps) {
     { label: "NUBOSIDAD", value: `${weather.clouds}%`, icon: <Cloud size={20} /> },
     {
       label: "MÍN. / MÁX. ACTUAL",
-      value: `${details.tempMin}° / ${details.tempMax}°`,
+      value: `${t(details.tempMin)}° / ${t(details.tempMax)}°`,
       icon: <Thermometer size={20} />,
     },
   ];
@@ -77,6 +92,29 @@ export default function Dashboard({ weather }: DashboardProps) {
           <div>
             <p className="font-label-caps var-label">EN VIVO | {weather.name.toUpperCase()}, {weather.countryCode.toUpperCase()}</p>
             <h2 className={`${styles.heroDescription} font-display`}>{weather.description}</h2>
+            <div className={styles.heroActions}>
+              <button
+                className={`${styles.heroActionBtn} ${isFavorite ? styles.heroActionActive : ""}`}
+                onClick={onToggleFavorite}
+                aria-pressed={isFavorite}
+                aria-label={isFavorite ? `Quitar ${cityLabel} de favoritos` : `Añadir ${cityLabel} a favoritos`}
+                title={isFavorite ? "Quitar de favoritos" : "Añadir a favoritos"}
+              >
+                <Star size={16} fill={isFavorite ? "currentColor" : "none"} />
+              </button>
+              <button
+                className={styles.heroActionBtn}
+                onClick={onRefresh}
+                disabled={isRefreshing}
+                aria-label="Actualizar el clima"
+                title="Actualizar"
+              >
+                <RefreshCw size={16} className={isRefreshing ? styles.spinning : undefined} />
+              </button>
+              <span className={`${styles.updatedAt} font-label-caps`}>
+                {isRefreshing ? "Actualizando…" : `Actualizado ${formatLocalClock(weather.updatedAt)}`}
+              </span>
+            </div>
           </div>
           <div className={styles.heroIcon}>
             {getWeatherIcon(weather.icon, 72)}
@@ -84,12 +122,12 @@ export default function Dashboard({ weather }: DashboardProps) {
         </div>
         <div className={styles.heroFooter}>
           <div className={styles.tempGroup}>
-            <span className={styles.tempVal}>{weather.temp}</span>
-            <span className={styles.tempUnit}>°C</span>
+            <span className={styles.tempVal}>{t(weather.temp)}</span>
+            <span className={styles.tempUnit}>°{unit}</span>
           </div>
           <div className={styles.feelsGroup}>
             <p className="font-label-caps var-label">SENSACIÓN TÉRMICA</p>
-            <p className={`${styles.feelsVal} font-headline`}>{weather.feels_like}°C</p>
+            <p className={`${styles.feelsVal} font-headline`}>{t(weather.feels_like)}°{unit}</p>
           </div>
         </div>
       </div>
@@ -175,7 +213,7 @@ export default function Dashboard({ weather }: DashboardProps) {
               <span className={styles.timelineIcon}>
                 {getWeatherIcon(hour.icon, 28)}
               </span>
-              <p className={`${styles.timelineTemp} font-headline`}>{hour.temp}°</p>
+              <p className={`${styles.timelineTemp} font-headline`}>{t(hour.temp)}°</p>
             </div>
           ))}
         </div>
@@ -197,8 +235,8 @@ export default function Dashboard({ weather }: DashboardProps) {
                 {getWeatherIcon(day.icon, 20)}
               </span>
               <div className={styles.outlookTempRange}>
-                <span className={`${styles.outlookTempMax} font-headline`}>{day.temp_max}°</span>
-                <span className={`${styles.outlookTempMin} font-headline`}>{day.temp_min}°</span>
+                <span className={`${styles.outlookTempMax} font-headline`}>{t(day.temp_max)}°</span>
+                <span className={`${styles.outlookTempMin} font-headline`}>{t(day.temp_min)}°</span>
               </div>
             </div>
           ))}

@@ -25,7 +25,7 @@ No test framework is configured (no test deps in package.json).
 - **Entrypoint**: `index.html` → `src/main.tsx` → `App.tsx`
 - **Component pattern**: `src/components/ComponentName/ComponentName.tsx` + co-located `ComponentName.module.css`
 - **Types**: App types in `src/types/index.ts` (`ProcessedWeather`, `SearchType`, `GeoPlace`…). Raw API types are NOT duplicated there: infer them from the Zod schemas in the store (`z.infer`)
-- **Utils**: `src/utils/index.ts` — `formatTemperature` (rounds °C; API is called with `units=metric&lang=es`), `formatTime` / `getDayName` / `getCityDateKey` (take the city's `timezone` offset in seconds and read UTC getters), `getAqiLabel`
+- **Utils**: `src/utils/index.ts` — `formatTemperature(celsius, unit)` (converts to °C/°F and rounds at display time; the store keeps raw unrounded °C from `units=metric&lang=es`), `isSamePlace`, `formatLocalClock`, `formatTime` / `getDayName` / `getCityDateKey` (take the city's `timezone` offset in seconds and read UTC getters), `getAqiLabel`
 - **Store pattern**: Zustand store holds ALL state (weather, loading, error, theme, search UI) and API-fetching actions
 - **No path aliases** configured in tsconfig
 
@@ -36,7 +36,7 @@ No test framework is configured (no test deps in package.json).
 - `src/data/countries.ts` is an optional country filter (~30 countries, Spanish names); city search works worldwide without it
 - City suggestions: geocoding with `limit=5`, debounced in `Form`, stored in `suggestions` in the store
 - Radar map (`src/components/Radar`) uses OpenStreetMap base tiles + OpenWeatherMap tile layers (no map library); keep the attribution visible
-- Default city on load: `{ city: "Madrid", country: "ES" }`
+- On load, `loadInitialWeather()` reloads the last viewed place (`skycast-last-place`); first visit falls back to `{ city: "Madrid", country: "ES" }`
 
 ## CSS Conventions
 
@@ -44,7 +44,7 @@ No test framework is configured (no test deps in package.json).
 - Component-specific styles in CSS Modules
 - Two themes via CSS custom properties on `:root/.theme-crimson` and `.theme-elite`
 - Theme set via `document.body.className = 'theme-crimson' | 'theme-elite'`
-- Theme persisted in localStorage key `skycast-theme`
+- Persisted in localStorage (best-effort, Zod-validated on read): `skycast-theme`, `skycast-unit` (°C/°F), `skycast-last-place`, `skycast-favorites` (max 10)
 
 ## Notable Conventions
 

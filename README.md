@@ -9,7 +9,10 @@ https://weather-react-tscript.netlify.app/
 ## Características principales
 
 - Búsqueda de clima por ciudad, con sugerencias mientras se escribe y filtro de país opcional.
-- Carga inicial de una ciudad por defecto (Madrid, España).
+- Recuerda la última ciudad consultada; la primera vez carga Madrid, España.
+- Ciudades favoritas con acceso rápido desde el buscador.
+- Cambio de unidad entre °C y °F (se recuerda entre visitas).
+- Botón para actualizar el clima y hora de la última actualización.
 - Consulta del clima actual con descripción, temperatura, sensación térmica, humedad, viento, presión y calidad del aire.
 - Pronóstico horario de las próximas 24 horas.
 - Pronóstico extendido de 5 días.

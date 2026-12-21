@@ -1,16 +1,21 @@
 import { Search, Flame, Compass } from "lucide-react";
+import type { TemperatureUnit } from "../../types";
 import styles from "./Header.module.css";
 
 type HeaderProps = {
   onSearchClick: () => void;
   activeTheme: "crimson" | "elite";
   onToggleTheme: () => void;
+  unit: TemperatureUnit;
+  onToggleUnit: () => void;
 };
 
 export const Header = ({
   onSearchClick,
   activeTheme,
   onToggleTheme,
+  unit,
+  onToggleUnit,
 }: HeaderProps) => {
   return (
     <header className={styles.header}>
@@ -41,8 +46,16 @@ export const Header = ({
           </a>
         </nav>
 
-        {/* Right Side: Theme Switcher */}
+        {/* Right Side: Unit and Theme Switchers */}
         <div className={styles.right}>
+          <button
+            className={styles.unitButton}
+            onClick={onToggleUnit}
+            title={`Cambiar a grados ${unit === "C" ? "Fahrenheit" : "Celsius"}`}
+            aria-label={`Unidad de temperatura: grados ${unit === "C" ? "Celsius" : "Fahrenheit"}. Cambiar a ${unit === "C" ? "Fahrenheit" : "Celsius"}`}
+          >
+            °{unit}
+          </button>
           <button
             className={`${styles.themeButton} ${activeTheme === "crimson" ? styles.crimsonActive : styles.eliteActive}`}
             onClick={onToggleTheme}

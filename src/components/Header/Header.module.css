@@ -89,6 +89,25 @@
   gap: 8px;
 }
 
+/* Temperature unit switcher */
+.unitButton {
+  min-width: 40px;
+  padding: 6px 10px;
+  color: var(--on-surface);
+  background-color: var(--surface-container-low);
+  border: 1px solid var(--border-color);
+  border-radius: var(--rounded-element);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 1.2rem;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.unitButton:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
 /* Theme Switcher Button Style */
 .themeButton {
   display: flex;

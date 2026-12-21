@@ -3,6 +3,8 @@ export type SearchType = {
   country: string;
 };
 
+export type TemperatureUnit = "C" | "F";
+
 export type Country = {
   code: string;
   name: string;
@@ -68,4 +70,5 @@ export type ProcessedWeather = {
   airQuality: AirQuality;
   hourly: HourlyForecast[];
   daily: DailyForecast[];
+  updatedAt: number; // ms timestamp of when this data was fetched
 };

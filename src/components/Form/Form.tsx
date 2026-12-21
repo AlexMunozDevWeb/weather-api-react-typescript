@@ -29,6 +29,8 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
   const fetchSuggestions = useWeatherStore((s) => s.fetchSuggestions);
   const clearSuggestions = useWeatherStore((s) => s.clearSuggestions);
   const fetchWeatherForPlace = useWeatherStore((s) => s.fetchWeatherForPlace);
+  const favorites = useWeatherStore((s) => s.favorites);
+  const removeFavorite = useWeatherStore((s) => s.removeFavorite);
 
   const [search, setSearch] = useState<SearchType>({
     city: "",
@@ -190,6 +192,37 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
         {/* Form Body */}
         <form className={styles.form} onSubmit={handleSubmit} noValidate>
           {alert && <Alert>{alert}</Alert>}
+
+          {favorites.length > 0 && (
+            <div className={styles.field}>
+              <span id="favorites-label" className={`${styles.fieldLabel} font-label-caps`}>Favoritos</span>
+              <ul className={styles.favorites} aria-labelledby="favorites-label">
+                {favorites.map((place) => (
+                  <li key={`${place.lat},${place.lon}`} className={styles.favorite}>
+                    <button
+                      type="button"
+                      className={styles.favoriteBtn}
+                      onClick={() => selectSuggestion(place)}
+                      disabled={isSubmitting}
+                      title={[place.name, place.state, getCountryName(place.country)].filter(Boolean).join(", ")}
+                    >
+                      {place.name}
+                      <span className={styles.favoriteCountry}>{place.country}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.favoriteRemove}
+                      onClick={() => removeFavorite(place)}
+                      aria-label={`Quitar ${place.name} de favoritos`}
+                      title="Quitar de favoritos"
+                    >
+                      <X size={12} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className={styles.field}>
             <label htmlFor="city" className="font-label-caps">Ciudad</label>

@@ -102,7 +102,7 @@ npm run build
 - La API key está en el bundle de producción (SPA client-side).
 - OpenWeatherMap no soporta restricción de dominio en plan gratuito.
 - Se recomienda un proxy backend para proteger la key en producción.
-- `localStorage` solo almacena el tema (`skycast-theme`), no datos sensibles.
+- `localStorage` solo guarda preferencias y ciudades (`skycast-theme`, `skycast-unit`, `skycast-last-place`, `skycast-favorites`), no datos sensibles.
 
 ## TypeScript
 
@@ -136,5 +136,5 @@ npm run lint
 | "Falta la variable de entorno VITE_API_KEY_WEATHER_APP" | Crear `.env` con `VITE_API_KEY_WEATHER_APP=tu_key` |
 | Build falla tipos | `npx tsc -b --noEmit` para ver errores |
 | API 401 Unauthorized | Verificar API key válida y activa |
-| Tema no persiste | Verificar `localStorage` key `skycast-theme` |
+| Tema, unidad o favoritos no persisten | Verificar que `localStorage` esté habilitado (navegación privada puede bloquearlo) y las claves `skycast-*` |
 | Mapa del radar vacío o gris | Revisar en la pestaña Network que las teselas de `tile.openstreetmap.org` y `tile.openweathermap.org` respondan 200 (una CSP o un bloqueador puede impedirlo) |

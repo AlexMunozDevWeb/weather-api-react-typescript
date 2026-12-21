@@ -82,6 +82,57 @@
   color: var(--on-surface);
 }
 
+/* Favorite / refresh / last update row under the description */
+.heroActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.heroActionBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--on-surface-variant);
+  border: 1px solid var(--border-color);
+  border-radius: var(--rounded-element);
+  transition: all 0.2s ease;
+}
+
+.heroActionBtn:hover:not(:disabled) {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.heroActionBtn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.heroActionActive {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.updatedAt {
+  font-size: 1rem;
+  color: var(--outline);
+  margin-left: 4px;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .heroIcon {
   color: var(--primary);
   filter: drop-shadow(0 0 8px var(--primary-glow));
