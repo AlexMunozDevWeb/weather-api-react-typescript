@@ -193,7 +193,7 @@ export default function Dashboard({ weather }: DashboardProps) {
             <h2 className={`${styles.heroDescription} font-display`}>{weather.description}</h2>
           </div>
           <div className={styles.heroIcon}>
-            {getWeatherIcon(weather.daily[0]?.icon || "01d", 72)}
+            {getWeatherIcon(weather.icon, 72)}
           </div>
         </div>
         <div className={styles.heroFooter}>
