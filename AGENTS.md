@@ -34,7 +34,9 @@ No test framework is configured (no test deps in package.json).
 
 - OpenWeatherMap (3 parallel calls: current weather, 5-day/3hr forecast, air pollution)
 - Geocoding via `/geo/1.0/direct` → lat/lon → then fetch weather details
-- `src/data/countries.ts` has a limited set of countries with Spanish names
+- `src/data/countries.ts` is an optional country filter (~30 countries, Spanish names); city search works worldwide without it
+- City suggestions: geocoding with `limit=5`, debounced in `Form`, stored in `suggestions` in the store
+- Radar map (`src/components/Radar`) uses OpenStreetMap base tiles + OpenWeatherMap tile layers (no map library); keep the attribution visible
 - Default city on load: `{ city: "Madrid", country: "ES" }`
 
 ## CSS Conventions

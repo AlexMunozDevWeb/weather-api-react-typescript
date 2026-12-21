@@ -138,4 +138,4 @@ npm run lint
 | API 401 Unauthorized | Verificar API key válida y activa |
 | CSS no aplica | Verificar `@tailwindcss/vite` en `vite.config.ts` |
 | Tema no persiste | Verificar `localStorage` key `skycast-theme` |
-| Radar no pausa | Verificar soporte `visibilitychange` del navegador |
+| Mapa del radar vacío o gris | Revisar en la pestaña Network que las teselas de `tile.openstreetmap.org` y `tile.openweathermap.org` respondan 200 (una CSP o un bloqueador puede impedirlo) |

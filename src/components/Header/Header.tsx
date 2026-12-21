@@ -1,4 +1,4 @@
-import { Search, Bell, Settings, Flame, Compass } from "lucide-react";
+import { Search, Flame, Compass } from "lucide-react";
 import styles from "./Header.module.css";
 
 type HeaderProps = {
@@ -41,7 +41,7 @@ export const Header = ({
           </a>
         </nav>
 
-        {/* Right Side: Theme Switcher and Interactive Mock Controls */}
+        {/* Right Side: Theme Switcher */}
         <div className={styles.right}>
           <button
             className={`${styles.themeButton} ${activeTheme === "crimson" ? styles.crimsonActive : styles.eliteActive}`}
@@ -60,21 +60,6 @@ export const Header = ({
                 <span className={styles.themeText}>AZUL ÉLITE</span>
               </>
             )}
-          </button>
-
-          <button
-            className={styles.iconButton}
-            aria-label="Notificaciones"
-            title="Notificaciones (Simulado)"
-          >
-            <Bell size={20} />
-          </button>
-          <button
-            className={styles.iconButton}
-            aria-label="Configuración"
-            title="Configuración (Simulado)"
-          >
-            <Settings size={20} />
           </button>
         </div>
       </div>

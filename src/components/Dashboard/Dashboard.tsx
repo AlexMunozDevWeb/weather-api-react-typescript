@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   Sun, Moon, Cloud, CloudSun, CloudRain,
   CloudLightning, Snowflake, CloudFog,
   Droplet, Wind, Gauge,
-  Plus, Minus, RefreshCw
+  Sunrise, Sunset, Eye, Thermometer,
 } from "lucide-react";
 import type { ProcessedWeather } from "../../types";
-import { useWeatherStore } from "../../store/useWeatherStore";
+import Radar from "../Radar/Radar";
 import styles from "./Dashboard.module.css";
 
 type DashboardProps = {
@@ -37,11 +37,6 @@ const getWeatherIcon = (iconCode: string, size = 24) => {
   }
 };
 
-const THEME_COLORS: Record<string, string> = {
-  crimson: "#e11d48",
-  elite: "#00a3ff",
-};
-
 const getAqiClass = (aqi: number, cssModules: typeof styles) => {
   switch (aqi) {
     case 1: return cssModules.aqiExcellent;
@@ -54,136 +49,27 @@ const getAqiClass = (aqi: number, cssModules: typeof styles) => {
 };
 
 export default function Dashboard({ weather }: DashboardProps) {
-  const { theme } = useWeatherStore();
-  const radarCanvasRef = useRef<HTMLCanvasElement>(null);
-  const [radarZoom, setRadarZoom] = useState(1);
-  const [radarSpeed, setRadarSpeed] = useState(1.5);
-  const animationFrameId = useRef<number | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const { details } = weather;
 
-  // Animated Precipitation Radar Simulation — pauses when tab is hidden
-  useEffect(() => {
-    const canvas = radarCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let width = (canvas.width = canvas.parentElement?.clientWidth || 400);
-    let height = (canvas.height = 320);
-    let isPaused = false;
-
-    const handleResize = () => {
-      if (canvas && canvas.parentElement) {
-        width = canvas.width = canvas.parentElement.clientWidth;
-        height = canvas.height = 320;
-      }
-    };
-
-    const handleVisibility = () => {
-      isPaused = document.hidden;
-      if (!isPaused) {
-        pulseTime = 0;
-        animationFrameId.current = requestAnimationFrame(renderRadar);
-      }
-    };
-
-    window.addEventListener("resize", handleResize);
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    const rainClusters = [
-      { x: 0.35, y: 0.45, r: 40, intensity: 0.5 },
-      { x: 0.65, y: 0.35, r: 60, intensity: 0.8 },
-      { x: 0.50, y: 0.70, r: 25, intensity: 0.3 },
-    ];
-
-    let pulseTime = 0;
-
-    const renderRadar = () => {
-      if (isPaused) return;
-
-      pulseTime += 0.02 * radarSpeed;
-
-      ctx.fillStyle = "#0c0d0e";
-      ctx.fillRect(0, 0, width, height);
-
-      ctx.strokeStyle = "#1b1c1d";
-      ctx.lineWidth = 1;
-      const maxRadius = Math.max(width, height);
-      for (let r = 50; r < maxRadius; r += 50 * radarZoom) {
-        ctx.beginPath();
-        ctx.arc(width / 2, height / 2, r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = "rgba(68, 71, 72, 0.15)";
-      ctx.beginPath();
-      ctx.moveTo(width / 2, 0);
-      ctx.lineTo(width / 2, height);
-      ctx.moveTo(0, height / 2);
-      ctx.lineTo(width, height / 2);
-      ctx.stroke();
-
-      const primaryColor = THEME_COLORS[theme] ?? "#e11d48";
-
-      rainClusters.forEach((cluster) => {
-        const cx = (cluster.x * width - width / 2) * radarZoom + width / 2;
-        const cy = (cluster.y * height - height / 2) * radarZoom + height / 2;
-        const size = cluster.r * radarZoom * (1 + Math.sin(pulseTime + cluster.intensity) * 0.1);
-
-        const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, size);
-        gradient.addColorStop(0, primaryColor);
-        gradient.addColorStop(0.4, `${primaryColor}aa`);
-        gradient.addColorStop(0.7, `${primaryColor}33`);
-        gradient.addColorStop(1, "transparent");
-
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.arc(cx, cy, size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      const sweepAngle = pulseTime % (Math.PI * 2);
-      ctx.strokeStyle = `${primaryColor}22`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(width / 2, height / 2);
-      ctx.lineTo(
-        width / 2 + Math.cos(sweepAngle) * maxRadius,
-        height / 2 + Math.sin(sweepAngle) * maxRadius
-      );
-      ctx.stroke();
-
-      ctx.fillStyle = `${primaryColor}06`;
-      ctx.beginPath();
-      ctx.moveTo(width / 2, height / 2);
-      ctx.arc(width / 2, height / 2, maxRadius, sweepAngle - 0.2, sweepAngle);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "rgba(196, 199, 199, 0.4)";
-      ctx.font = "9px 'JetBrains Mono', monospace";
-      ctx.fillText(`${Math.round(50 / radarZoom)}km`, width / 2 + 55, height / 2 - 5);
-      ctx.fillText(`${Math.round(100 / radarZoom)}km`, width / 2 + 105, height / 2 - 5);
-
-      animationFrameId.current = requestAnimationFrame(renderRadar);
-    };
-
-    renderRadar();
-
-    return () => {
-      if (animationFrameId.current) {
-        cancelAnimationFrame(animationFrameId.current);
-      }
-      window.removeEventListener("resize", handleResize);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, [radarZoom, radarSpeed, theme]);
-
-  const handleZoomIn = () => setRadarZoom((z) => Math.min(2.5, z + 0.25));
-  const handleZoomOut = () => setRadarZoom((z) => Math.max(0.5, z - 0.25));
-  const handleSpeedToggle = () => setRadarSpeed((s) => (s === 1.5 ? 3.0 : s === 3.0 ? 0.5 : 1.5));
+  const detailItems = [
+    { label: "AMANECER", value: details.sunrise, icon: <Sunrise size={20} /> },
+    { label: "ATARDECER", value: details.sunset, icon: <Sunset size={20} /> },
+    {
+      label: "VISIBILIDAD",
+      value: details.visibilityKm !== null ? `${details.visibilityKm} km` : "Sin datos",
+      icon: <Eye size={20} />,
+    },
+    { label: "NUBOSIDAD", value: `${weather.clouds}%`, icon: <Cloud size={20} /> },
+    {
+      label: "MÍN. / MÁX. ACTUAL",
+      value: `${details.tempMin}° / ${details.tempMax}°`,
+      icon: <Thermometer size={20} />,
+    },
+  ];
 
   return (
-    <div className={styles.bentoGrid} aria-live="polite">
+    <div className={styles.bentoGrid}>
       {/* 1. Hero Card: Current City Conditions */}
       <div className={`${styles.card} ${styles.heroCard}`}>
         <div className={styles.topAccent}></div>
@@ -244,24 +130,47 @@ export default function Dashboard({ weather }: DashboardProps) {
           </div>
         </div>
         <div className={styles.metricsFooter}>
-          <button className={styles.analyticsBtn}>
-            MÉTRICAS DETALLADAS
+          <button
+            className={styles.analyticsBtn}
+            onClick={() => setShowDetails((v) => !v)}
+            aria-expanded={showDetails}
+            aria-controls="detailed-metrics"
+          >
+            {showDetails ? "OCULTAR DETALLES" : "MÉTRICAS DETALLADAS"}
           </button>
         </div>
       </div>
+
+      {/* 2b. Detailed metrics, toggled from the metrics card */}
+      {showDetails && (
+        <section
+          id="detailed-metrics"
+          className={`${styles.card} ${styles.detailsCard}`}
+          aria-label="Métricas detalladas"
+        >
+          <p className="font-label-caps var-label">MÉTRICAS DETALLADAS</p>
+          <dl className={styles.detailsGrid}>
+            {detailItems.map((item) => (
+              <div key={item.label} className={styles.detailItem}>
+                <span className={styles.metricIcon}>{item.icon}</span>
+                <div>
+                  <dt className="font-label-caps var-label">{item.label}</dt>
+                  <dd className={`${styles.metricVal} font-headline`}>{item.value}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       {/* 3. 24-Hour Precision Forecast Ribbon */}
       <div className={`${styles.card} ${styles.hourlyCard}`}>
         <div className={styles.hourlyHeader}>
           <p className="font-label-caps var-label">PRONÓSTICO 24 HORAS</p>
-          <div className={styles.hourlyIndicators}>
-            <span className={styles.indicatorActive}></span>
-            <span className={styles.indicatorInactive}></span>
-          </div>
         </div>
         <div className={styles.hourlyTimeline}>
           {weather.hourly.map((hour, idx) => (
-            <div key={idx} className={styles.timelineItem}>
+            <div key={hour.time} className={styles.timelineItem}>
               <p className="font-label-caps var-label">{idx === 0 ? "AHORA" : hour.time}</p>
               <span className={styles.timelineIcon}>
                 {getWeatherIcon(hour.icon, 28)}
@@ -272,40 +181,17 @@ export default function Dashboard({ weather }: DashboardProps) {
         </div>
       </div>
 
-      {/* 4. Precipitation Radar Simulated Canvas */}
+      {/* 4. Precipitation / clouds map from OpenWeatherMap tiles */}
       <div className={`${styles.card} ${styles.radarCard}`} id="radar">
-        <div className={styles.radarOverlay}>
-          <p className="font-label-caps var-label">RADAR | PRECIPITACIÓN</p>
-        </div>
-
-        <div className={styles.canvasContainer}>
-          <canvas
-            ref={radarCanvasRef}
-            className={styles.radarCanvas}
-            role="img"
-            aria-label="Simulación animada de radar de precipitación"
-          />
-        </div>
-
-        <div className={styles.radarControls}>
-          <button className={styles.radarBtn} onClick={handleZoomIn} title="Acercar" aria-label="Acercar radar">
-            <Plus size={14} />
-          </button>
-          <button className={styles.radarBtn} onClick={handleZoomOut} title="Alejar" aria-label="Alejar radar">
-            <Minus size={14} />
-          </button>
-          <button className={styles.radarBtn} onClick={handleSpeedToggle} title="Velocidad del escáner" aria-label="Cambiar velocidad del escáner">
-            <RefreshCw size={14} />
-          </button>
-        </div>
+        <Radar lat={weather.lat} lon={weather.lon} cityName={weather.name} />
       </div>
 
-      {/* 5. 5-Day Outlook List */}
+      {/* 5. Daily Outlook List */}
       <div className={`${styles.card} ${styles.outlookCard}`} id="forecast">
         <p className="font-label-caps var-label mb-6">{`PRÓXIMOS ${weather.daily.length} DÍAS`}</p>
         <div className={styles.outlookList}>
-          {weather.daily.map((day, idx) => (
-            <div key={idx} className={styles.outlookRow}>
+          {weather.daily.map((day) => (
+            <div key={day.dateStr} className={styles.outlookRow}>
               <span className={`${styles.outlookDay} font-label-caps`}>{day.dayName}</span>
               <span className={styles.outlookIcon}>
                 {getWeatherIcon(day.icon, 20)}

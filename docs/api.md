@@ -25,13 +25,13 @@ const id = import.meta.env.VITE_API_KEY_WEATHER_APP;
 ### 1. Geocoding — Ciudad a coordenadas
 
 ```
-GET /geo/1.0/direct?q={city},{country}&limit=1&appid={appId}
+GET /geo/1.0/direct?q={city}[,{country}]&limit={1|5}&appid={appId}
 ```
 
 | Parámetro | Tipo | Descripción |
 |-----------|------|-------------|
 | `q` | string | Ciudad, opcionalmente con código de país separado por coma |
-| `limit` | number | Máximo de resultados (fijo en `1`) |
+| `limit` | number | `1` al buscar el clima, `5` para las sugerencias del buscador |
 
 **Respuesta:**
 ```json

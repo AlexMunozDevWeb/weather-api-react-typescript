@@ -8,12 +8,13 @@ https://weather-react-tscript.netlify.app/
 
 ## Características principales
 
-- Búsqueda de clima por ciudad y país.
+- Búsqueda de clima por ciudad, con sugerencias mientras se escribe y filtro de país opcional.
 - Carga inicial de una ciudad por defecto (Madrid, España).
 - Consulta del clima actual con descripción, temperatura, sensación térmica, humedad, viento, presión y calidad del aire.
 - Pronóstico horario de las próximas 24 horas.
 - Pronóstico extendido de 5 días.
-- Simulación de radar de precipitación con controles de zoom y velocidad.
+- Mapa real de precipitación o nubes (OpenWeatherMap sobre OpenStreetMap) con zoom.
+- Panel de métricas detalladas: amanecer, atardecer, visibilidad, nubosidad y mín./máx.
 - Integración con geolocalización del navegador para consultar el clima de la ubicación actual.
 - Navegación inferior con accesos directos a pronóstico, radar y búsqueda.
 - Cambio de tema entre dos modos visuales: Carmesí (`crimson`) y Azul Élite (`elite`).

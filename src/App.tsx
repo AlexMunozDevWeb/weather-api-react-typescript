@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Compass, Flame, MapPin, Search } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useWeatherStore } from "./store/useWeatherStore";
 import styles from "./App.module.css";
 import Header from "./components/Header/Header";
@@ -20,7 +21,21 @@ function App() {
     setSearchOpen,
     fetchWeather,
     fetchWeatherByLocation,
-  } = useWeatherStore();
+  } = useWeatherStore(
+    // Select only what App renders, so search suggestions don't re-render the whole page
+    useShallow((s) => ({
+      weather: s.weather,
+      loading: s.loading,
+      notFound: s.notFound,
+      error: s.error,
+      isSearchOpen: s.isSearchOpen,
+      theme: s.theme,
+      toggleTheme: s.toggleTheme,
+      setSearchOpen: s.setSearchOpen,
+      fetchWeather: s.fetchWeather,
+      fetchWeatherByLocation: s.fetchWeatherByLocation,
+    }))
+  );
 
   useEffect(() => {
     const bodyClass = theme === "crimson" ? "theme-crimson" : "theme-elite";

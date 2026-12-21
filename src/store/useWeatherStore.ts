@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { z } from "zod";
-import type { SearchType, ProcessedWeather } from "../types";
+import type { SearchType, ProcessedWeather, GeoPlace } from "../types";
 import {
   formatTemperature,
   formatTime,
@@ -17,6 +17,7 @@ const GeoSchema = z.array(
     lat: z.number(),
     lon: z.number(),
     country: z.string(),
+    state: z.string().optional(),
     local_names: z.record(z.string()).optional(),
   })
 );
@@ -25,6 +26,7 @@ const WeatherSchema = z.object({
   name: z.string(),
   dt: z.number(),
   timezone: z.number(), // desplazamiento respecto a UTC, en segundos
+  visibility: z.number().optional(), // metros, máx. 10000
   main: z.object({
     temp: z.number(),
     feels_like: z.number(),
@@ -86,10 +88,12 @@ const AirPollutionSchema = z.object({
 
 type ForecastRaw = z.infer<typeof ForecastSchema>;
 
+const GEO_URL = "https://api.openweathermap.org/geo/1.0/direct";
 const INVALID_FORMAT_MESSAGE = "La respuesta del servidor no tiene un formato válido.";
+const NOT_FOUND_MESSAGE = "Ciudad no encontrada. Intenta de nuevo.";
 
 // API key resolution — fail clearly if missing
-const getAppId = (): string => {
+export const getAppId = (): string => {
   const id = import.meta.env.VITE_API_KEY_WEATHER_APP;
   if (!id) {
     throw new Error(
@@ -137,6 +141,22 @@ const resolveError = (err: unknown): ErrorState => {
   return { error: "No se pudo obtener el clima. Intenta de nuevo.", notFound: false };
 };
 
+// Message to show for a failed request: the error, or the "not found" text
+const messageFor = ({ error, notFound }: ErrorState): string =>
+  error ?? (notFound ? NOT_FOUND_MESSAGE : "No se pudo obtener el clima. Intenta de nuevo.");
+
+const toGeoPlaces = (data: unknown): GeoPlace[] => {
+  const parsed = GeoSchema.safeParse(data);
+  if (!parsed.success) throw new Error(INVALID_FORMAT_MESSAGE);
+  return parsed.data.map((p) => ({
+    name: p.local_names?.es ?? p.name,
+    lat: p.lat,
+    lon: p.lon,
+    country: p.country,
+    state: p.state,
+  }));
+};
+
 interface WeatherStore {
   weather: ProcessedWeather | null;
   loading: boolean;
@@ -144,17 +164,25 @@ interface WeatherStore {
   error: string | null;
   isSearchOpen: boolean;
   theme: "crimson" | "elite";
+  suggestions: GeoPlace[];
 
   setTheme: (theme: "crimson" | "elite") => void;
   toggleTheme: () => void;
   setSearchOpen: (isOpen: boolean) => void;
 
-  fetchWeather: (search: SearchType) => Promise<void>;
+  // Resolve with null on success, or a Spanish error message on failure
+  fetchWeather: (search: SearchType) => Promise<string | null>;
+  fetchWeatherForPlace: (place: GeoPlace) => Promise<string | null>;
   fetchWeatherByLocation: () => void;
+
+  fetchSuggestions: (query: string, country: string) => Promise<void>;
+  clearSuggestions: () => void;
 }
 
-// Active AbortController for cancelling in-flight requests
+// Active AbortController for cancelling in-flight weather requests
 let activeController: AbortController | null = null;
+// Separate controller for search suggestions, so typing never cancels a weather load
+let suggestionsController: AbortController | null = null;
 
 // Cancels any in-flight request and registers a new one as active
 const startRequest = (): AbortController => {
@@ -245,6 +273,16 @@ const fetchWeatherDetails = async (
   return {
     name: cityName || wData.name,
     countryCode: countryCode || wData.sys.country,
+    lat,
+    lon,
+    details: {
+      sunrise: formatTime(wData.sys.sunrise, tz),
+      sunset: formatTime(wData.sys.sunset, tz),
+      visibilityKm:
+        wData.visibility !== undefined ? Math.round(wData.visibility / 100) / 10 : null,
+      tempMin: formatTemperature(wData.main.temp_min),
+      tempMax: formatTemperature(wData.main.temp_max),
+    },
     temp: formatTemperature(wData.main.temp),
     feels_like: formatTemperature(wData.main.feels_like),
     description: wData.weather[0]?.description || "despejado",
@@ -262,114 +300,170 @@ const fetchWeatherDetails = async (
   };
 };
 
-export const useWeatherStore = create<WeatherStore>((set, get) => ({
-  weather: null,
-  loading: false,
-  notFound: false,
-  error: null,
-  isSearchOpen: false,
-  theme: localStorage.getItem("skycast-theme") === "elite" ? "elite" : "crimson",
+export const useWeatherStore = create<WeatherStore>((set, get) => {
+  // Loads the weather for an already-geocoded place under the given request
+  const loadPlace = async (
+    place: GeoPlace,
+    controller: AbortController
+  ): Promise<string | null> => {
+    const processed = await fetchWeatherDetails(
+      place.lat,
+      place.lon,
+      place.name,
+      place.country,
+      controller.signal
+    );
+    if (isStale(controller)) return null;
+    set({ weather: processed, error: null, notFound: false, loading: false });
+    return null;
+  };
 
-  setTheme: (theme) => {
-    set({ theme });
-    localStorage.setItem("skycast-theme", theme);
-  },
+  // Shared failure handling for city searches: ignores superseded requests
+  const fail = (err: unknown, controller: AbortController): string | null => {
+    if (axios.isCancel(err) || isStale(controller)) return null;
+    const state = resolveError(err);
+    set({ ...state, weather: null, loading: false });
+    return messageFor(state);
+  };
 
-  toggleTheme: () => {
-    const nextTheme = get().theme === "crimson" ? "elite" : "crimson";
-    set({ theme: nextTheme });
-    localStorage.setItem("skycast-theme", nextTheme);
-  },
+  return {
+    weather: null,
+    loading: false,
+    notFound: false,
+    error: null,
+    isSearchOpen: false,
+    theme: localStorage.getItem("skycast-theme") === "elite" ? "elite" : "crimson",
+    suggestions: [],
 
-  setSearchOpen: (isSearchOpen) => set({ isSearchOpen }),
+    setTheme: (theme) => {
+      set({ theme });
+      localStorage.setItem("skycast-theme", theme);
+    },
 
-  fetchWeather: async (search) => {
-    const controller = startRequest();
-    set({ loading: true, notFound: false, error: null });
+    toggleTheme: () => {
+      const nextTheme = get().theme === "crimson" ? "elite" : "crimson";
+      set({ theme: nextTheme });
+      localStorage.setItem("skycast-theme", nextTheme);
+    },
 
-    try {
-      const appId = getAppId();
-      const q = search.country ? `${search.city},${search.country}` : search.city;
+    setSearchOpen: (isSearchOpen) => set({ isSearchOpen }),
 
-      const { data } = await axios.get("https://api.openweathermap.org/geo/1.0/direct", {
-        params: { q, limit: 1, appid: appId },
-        signal: controller.signal,
-      });
+    fetchWeather: async (search) => {
+      const controller = startRequest();
+      set({ loading: true, notFound: false, error: null });
 
-      const geoParsed = GeoSchema.safeParse(data);
-      if (!geoParsed.success) throw new Error(INVALID_FORMAT_MESSAGE);
+      try {
+        const appId = getAppId();
+        const q = search.country ? `${search.city},${search.country}` : search.city;
 
-      const place = geoParsed.data[0];
-      if (!place) {
-        if (isStale(controller)) return;
-        set({ notFound: true, error: null, weather: null, loading: false });
+        const { data } = await axios.get(GEO_URL, {
+          params: { q, limit: 1, appid: appId },
+          signal: controller.signal,
+        });
+
+        const place = toGeoPlaces(data)[0];
+        if (!place) {
+          if (isStale(controller)) return null;
+          set({ notFound: true, error: null, weather: null, loading: false });
+          return NOT_FOUND_MESSAGE;
+        }
+
+        return await loadPlace(place, controller);
+      } catch (err) {
+        return fail(err, controller);
+      }
+    },
+
+    fetchWeatherForPlace: async (place) => {
+      const controller = startRequest();
+      set({ loading: true, notFound: false, error: null });
+
+      try {
+        return await loadPlace(place, controller);
+      } catch (err) {
+        return fail(err, controller);
+      }
+    },
+
+    fetchWeatherByLocation: () => {
+      if (!navigator.geolocation) {
+        set({
+          error: "La geolocalización no es soportada por tu navegador.",
+          notFound: false,
+        });
         return;
       }
 
-      const name = place.local_names?.es ?? place.name;
-      const processed = await fetchWeatherDetails(
-        place.lat,
-        place.lon,
-        name,
-        place.country,
-        controller.signal
-      );
-      if (isStale(controller)) return;
-      set({ weather: processed, error: null, notFound: false, loading: false });
-    } catch (err) {
-      if (axios.isCancel(err) || isStale(controller)) return;
-      set({ ...resolveError(err), weather: null, loading: false });
-    }
-  },
+      const controller = startRequest();
+      set({ loading: true, notFound: false, error: null });
 
-  fetchWeatherByLocation: () => {
-    if (!navigator.geolocation) {
-      set({
-        error: "La geolocalización no es soportada por tu navegador.",
-        notFound: false,
-      });
-      return;
-    }
-
-    const controller = startRequest();
-    set({ loading: true, notFound: false, error: null });
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        if (isStale(controller)) return;
-        const { latitude, longitude } = position.coords;
-        try {
-          const processed = await fetchWeatherDetails(
-            latitude,
-            longitude,
-            "",
-            "",
-            controller.signal
-          );
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
           if (isStale(controller)) return;
-          set({ weather: processed, error: null, notFound: false, loading: false });
-        } catch (err) {
-          if (axios.isCancel(err) || isStale(controller)) return;
-          const { error } = resolveError(err);
+          const { latitude, longitude } = position.coords;
+          try {
+            const processed = await fetchWeatherDetails(
+              latitude,
+              longitude,
+              "",
+              "",
+              controller.signal
+            );
+            if (isStale(controller)) return;
+            set({ weather: processed, error: null, notFound: false, loading: false });
+          } catch (err) {
+            if (axios.isCancel(err) || isStale(controller)) return;
+            const { error } = resolveError(err);
+            set({
+              error: error ?? "No se pudo obtener el clima para tu ubicación.",
+              notFound: false,
+              loading: false,
+            });
+          }
+        },
+        (geoError) => {
+          if (isStale(controller)) return;
           set({
-            error: error ?? "No se pudo obtener el clima para tu ubicación.",
+            error:
+              geoError.code === geoError.PERMISSION_DENIED
+                ? "Permiso de ubicación denegado. Actívalo en tu navegador para usar esta función."
+                : "No se pudo determinar tu ubicación. Intenta de nuevo.",
             notFound: false,
             loading: false,
           });
-        }
-      },
-      (geoError) => {
-        if (isStale(controller)) return;
-        set({
-          error:
-            geoError.code === geoError.PERMISSION_DENIED
-              ? "Permiso de ubicación denegado. Actívalo en tu navegador para usar esta función."
-              : "No se pudo determinar tu ubicación. Intenta de nuevo.",
-          notFound: false,
-          loading: false,
+        },
+        { timeout: 10000 }
+      );
+    },
+
+    fetchSuggestions: async (query, country) => {
+      suggestionsController?.abort();
+      const controller = new AbortController();
+      suggestionsController = controller;
+
+      const city = query.trim();
+      if (city.length < 2) {
+        set({ suggestions: [] });
+        return;
+      }
+
+      try {
+        const { data } = await axios.get(GEO_URL, {
+          params: { q: country ? `${city},${country}` : city, limit: 5, appid: getAppId() },
+          signal: controller.signal,
         });
-      },
-      { timeout: 10000 }
-    );
-  },
-}));
+        if (controller !== suggestionsController) return;
+        set({ suggestions: toGeoPlaces(data) });
+      } catch {
+        // Suggestions are best-effort: on any failure just show none
+        if (controller === suggestionsController) set({ suggestions: [] });
+      }
+    },
+
+    clearSuggestions: () => {
+      suggestionsController?.abort();
+      suggestionsController = null;
+      set({ suggestions: [] });
+    },
+  };
+});

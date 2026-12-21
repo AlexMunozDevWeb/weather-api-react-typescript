@@ -13,16 +13,17 @@ index.html
             └─ App.tsx
                  ├─ <a> SkipNav          (accesibilidad, oculto visualmente)
                  ├─ Header               (barra de navegación superior)
-                 ├─ Form                 (modal de búsqueda con focus trap)
+                 ├─ Form                 (modal de búsqueda con focus trap y sugerencias)
                  ├─ <main>               (aria-live="polite")
                  │    ├─ Spinner         (estado de carga)
                  │    ├─ Alert           (errores / ciudad no encontrada)
                  │    └─ Dashboard       (bento grid con 5 secciones)
                  │         ├─ Hero Card
                  │         ├─ Metrics Card
+                 │         ├─ Detailed Metrics (desplegable)
                  │         ├─ Hourly Forecast (24h)
-                 │         ├─ Radar Canvas    (Canvas API + requestAnimationFrame)
-                 │         └─ 5-Day Outlook
+                 │         ├─ Radar           (teselas OSM + OpenWeatherMap)
+                 │         └─ Daily Outlook
                  ├─ BottomNav            (móvil, solo < 768px)
                  └─ FAB Button           (geolocalización)
 ```
@@ -55,8 +56,8 @@ index.html
 ### Búsqueda por ciudad
 
 1. Usuario abre el modal `Form`.
-2. Ingresa ciudad + país.
-3. `Form` llama `fetchWeather(search)` del store.
+2. Escribe la ciudad (país opcional). El store sugiere hasta 5 ciudades (`fetchSuggestions`).
+3. Si elige una sugerencia, `Form` llama `fetchWeatherForPlace(place)` (sin geocoding, salta al paso 6). Si envía el formulario, llama `fetchWeather(search)`.
 4. Store cancela request anterior si existe (`AbortController`).
 5. Geocoding (`/geo/1.0/direct`) → lat/lon.
 6. 3 requests en paralelo con `Promise.all`:
@@ -66,6 +67,7 @@ index.html
 7. Cada respuesta se valida con Zod (`safeParse`).
 8. Datos crudos se transforman en `ProcessedWeather`.
 9. Store actualiza estado → Dashboard re-renderiza.
+10. La acción resuelve `null` si tuvo éxito (el modal se cierra) o el mensaje de error (el modal lo muestra y sigue abierto).
 
 ### Geolocalización
 
@@ -96,6 +98,9 @@ weather-api-react-typescript/
 │   │   ├── Header/
 │   │   │   ├── Header.tsx
 │   │   │   └── Header.module.css
+│   │   ├── Radar/
+│   │   │   ├── Radar.tsx
+│   │   │   └── Radar.module.css
 │   │   └── Spinner/
 │   │       ├── Spinner.tsx
 │   │       └── Spinner.module.css
