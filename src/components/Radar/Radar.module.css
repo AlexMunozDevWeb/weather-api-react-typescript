@@ -1,0 +1,135 @@
+/* Map viewport: tiles are positioned relative to its center point */
+.map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: #0c0d0e;
+}
+
+.tileLayer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.tile {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* OSM tiles are light: invert them into a dark map that fits both themes */
+.baseTile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) grayscale(0.6);
+}
+
+.precipitationTile {
+  /* OWM precipitation tiles are faint on a dark basemap: boost them a little */
+  filter: saturate(1.6) brightness(1.2);
+}
+
+.cloudTile {
+  opacity: 0.7;
+}
+
+/* City position marker */
+.marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 12px var(--primary);
+}
+
+.marker::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid var(--primary);
+  animation: markerPulse 1.8s infinite ease-out;
+}
+
+.overlay {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 10;
+  background-color: rgba(13, 14, 15, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--rounded-element);
+}
+
+.controls {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background-color: rgba(13, 14, 15, 0.85);
+  border: 1px solid var(--border-color);
+  color: var(--on-surface-variant);
+  border-radius: var(--rounded-element);
+  transition: all 0.2s ease;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  background-color: var(--surface-container-high);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.attribution {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  z-index: 10;
+  font-size: 1rem;
+  color: rgba(196, 199, 199, 0.7);
+  background-color: rgba(13, 14, 15, 0.6);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.attribution a {
+  color: inherit;
+}
+
+.attribution a:hover {
+  color: var(--primary);
+}
+
+@keyframes markerPulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}

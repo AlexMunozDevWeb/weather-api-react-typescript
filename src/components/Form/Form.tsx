@@ -1,17 +1,35 @@
-import { ChangeEvent, FormEvent, useState, useEffect, useRef, useCallback } from "react";
+import { ChangeEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, useState, useEffect, useRef } from "react";
 import { X, Search } from "lucide-react";
-import type { SearchType } from "../../types";
+import type { GeoPlace, SearchType } from "../../types";
 import { countries } from "../../data/countries";
+import { useWeatherStore } from "../../store/useWeatherStore";
 import styles from "./Form.module.css";
 import Alert from "../Alert/Alert";
 
 type FormProps = {
   isOpen: boolean;
   onClose: () => void;
-  fetchWeather: (search: SearchType) => Promise<void>;
+  // Resolves with null on success, or an error message to show in the modal
+  fetchWeather: (search: SearchType) => Promise<string | null>;
+};
+
+const SUGGESTIONS_DEBOUNCE_MS = 350;
+const regionNames = new Intl.DisplayNames(["es"], { type: "region" });
+
+const getCountryName = (code: string): string => {
+  try {
+    return regionNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
 };
 
 export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
+  const suggestions = useWeatherStore((s) => s.suggestions);
+  const fetchSuggestions = useWeatherStore((s) => s.fetchSuggestions);
+  const clearSuggestions = useWeatherStore((s) => s.clearSuggestions);
+  const fetchWeatherForPlace = useWeatherStore((s) => s.fetchWeatherForPlace);
+
   const [search, setSearch] = useState<SearchType>({
     city: "",
     country: "",
@@ -19,16 +37,24 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
 
   const [alert, setAlert] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
 
   const modalRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  // Keep the latest onClose without re-running the open/close effect on every render
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // Set when the input text changes because a suggestion was picked
+  const skipSuggestionsRef = useRef(false);
 
-  // Focus trap and Escape key
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
+  // Focus trap, Escape key and scroll lock while open
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -49,28 +75,40 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
           first.focus();
         }
       }
-    },
-    [onClose]
-  );
+    };
 
-  useEffect(() => {
-    if (isOpen) {
-      previousFocusRef.current = document.activeElement as HTMLElement;
-      setAlert("");
-      // Focus the input after the modal animation
-      requestAnimationFrame(() => inputRef.current?.focus());
-      document.addEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "hidden";
-    }
+    previousFocusRef.current = document.activeElement as HTMLElement;
+    setAlert("");
+    // Focus the input after the modal animation
+    requestAnimationFrame(() => inputRef.current?.focus());
+    document.addEventListener("keydown", handleKeyDown);
+    document.body.style.overflow = "hidden";
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "";
+      clearSuggestions();
       previousFocusRef.current?.focus();
     };
-  }, [isOpen, handleKeyDown]);
+  }, [isOpen, clearSuggestions]);
+
+  // Debounced city suggestions while typing
+  useEffect(() => {
+    if (!isOpen) return;
+    if (skipSuggestionsRef.current) {
+      skipSuggestionsRef.current = false;
+      return;
+    }
+    setActiveIndex(-1);
+    const timer = setTimeout(() => {
+      fetchSuggestions(search.city, search.country);
+    }, SUGGESTIONS_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [isOpen, search.city, search.country, fetchSuggestions]);
 
   if (!isOpen) return null;
+
+  const showSuggestions = suggestions.length > 0 && !isSubmitting;
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement> | ChangeEvent<HTMLSelectElement>,
@@ -81,34 +119,69 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
     });
   };
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (Object.values(search).includes("")) {
-      setAlert("Todos los campos son obligatorios");
-      return;
-    }
+  // Shared submit flow: keep the modal open and show the error if it fails
+  const runSearch = async (request: () => Promise<string | null>) => {
     setAlert("");
     setIsSubmitting(true);
+    clearSuggestions();
     try {
-      await fetchWeather(search);
-      onClose();
-    } catch {
-      setAlert("No se pudo obtener el clima. Intenta de nuevo.");
+      const errorMessage = await request();
+      if (errorMessage) {
+        setAlert(errorMessage);
+      } else {
+        onClose();
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const selectSuggestion = (place: GeoPlace) => {
+    // Only skip if the text actually changes, otherwise the effect would not run to reset it
+    if (place.name !== search.city || place.country !== search.country) {
+      skipSuggestionsRef.current = true;
+    }
+    setSearch({ city: place.name, country: place.country });
+    runSearch(() => fetchWeatherForPlace(place));
+  };
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const city = search.city.trim();
+    if (!city) {
+      setAlert("Escribe el nombre de una ciudad.");
+      return;
+    }
+    runSearch(() => fetchWeather({ city, country: search.country }));
+  };
+
+  const handleInputKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (!showSuggestions) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % suggestions.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
+    } else if (e.key === "Enter" && activeIndex >= 0) {
+      e.preventDefault();
+      selectSuggestion(suggestions[activeIndex]);
+    }
+  };
+
   return (
-    <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true" aria-label="Buscar ciudad">
+    <div className={styles.overlay} onClick={onClose}>
       <div
         className={styles.modal}
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="search-title"
       >
         {/* Header */}
         <div className={styles.modalHeader}>
-          <h2 className={`${styles.modalTitle} font-headline`}>BUSCAR CLIMA</h2>
+          <h2 id="search-title" className={`${styles.modalTitle} font-headline`}>BUSCAR CLIMA</h2>
           <button className={styles.closeBtn} onClick={onClose} aria-label="Cerrar buscador">
             <X size={20} />
           </button>
@@ -120,31 +193,61 @@ export default function Form({ isOpen, onClose, fetchWeather }: FormProps) {
 
           <div className={styles.field}>
             <label htmlFor="city" className="font-label-caps">Ciudad</label>
-            <input
-              ref={inputRef}
-              id="city"
-              type="text"
-              name="city"
-              placeholder="Ej: Madrid, Tokio, Nueva York"
-              value={search.city}
-              onChange={handleChange}
-              required
-              maxLength={100}
-              autoComplete="off"
-            />
+            <div className={styles.cityField}>
+              <input
+                ref={inputRef}
+                id="city"
+                type="text"
+                name="city"
+                placeholder="Ej: Madrid, Tokio, Nueva York"
+                value={search.city}
+                onChange={handleChange}
+                onKeyDown={handleInputKeyDown}
+                required
+                maxLength={100}
+                autoComplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={showSuggestions}
+                aria-controls="city-suggestions"
+                aria-activedescendant={
+                  showSuggestions && activeIndex >= 0 ? `city-option-${activeIndex}` : undefined
+                }
+              />
+              {showSuggestions && (
+                <ul id="city-suggestions" className={styles.suggestions} role="listbox" aria-label="Ciudades sugeridas">
+                  {suggestions.map((place, idx) => (
+                    <li
+                      key={`${place.lat},${place.lon}`}
+                      id={`city-option-${idx}`}
+                      role="option"
+                      aria-selected={idx === activeIndex}
+                      className={`${styles.suggestion} ${idx === activeIndex ? styles.suggestionActive : ""}`}
+                      // Keep focus in the input so the list is not dismissed before the click
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => selectSuggestion(place)}
+                    >
+                      <span>{place.name}</span>
+                      <span className={styles.suggestionMeta}>
+                        {[place.state, getCountryName(place.country)].filter(Boolean).join(", ")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
 
           <div className={styles.field}>
-            <label htmlFor="country" className="font-label-caps">País</label>
+            <label htmlFor="country" className="font-label-caps">País (opcional)</label>
             <div className={styles.selectWrapper}>
               <select
                 id="country"
                 name="country"
                 value={search.country}
                 onChange={handleChange}
-                required
               >
-                <option value=""> -- Selecciona un país -- </option>
+                <option value="">Cualquier país</option>
                 {countries.map((country) => (
                   <option key={country.code} value={country.code}>
                     {country.name}

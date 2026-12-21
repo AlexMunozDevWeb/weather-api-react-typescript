@@ -13,6 +13,7 @@ export type WeatherRaw = {
   name: string;
   dt: number;
   timezone: number; // Shift from UTC in seconds
+  visibility?: number; // Meters, max 10000
   main: {
     temp: number;
     feels_like: number;
@@ -88,9 +89,30 @@ export type AirQuality = {
   label: string;
 };
 
+// Extra data shown in the "Métricas detalladas" panel
+export type WeatherDetails = {
+  sunrise: string; // "HH:MM" in the city's local time
+  sunset: string; // "HH:MM" in the city's local time
+  visibilityKm: number | null; // null when the API omits it
+  tempMin: number; // Celsius, current observation range
+  tempMax: number; // Celsius, current observation range
+};
+
+// A geocoding result, used for search suggestions
+export type GeoPlace = {
+  name: string; // Spanish name when the API provides one
+  lat: number;
+  lon: number;
+  country: string; // ISO 3166 alpha-2 code
+  state?: string;
+};
+
 export type ProcessedWeather = {
   name: string;
   countryCode: string;
+  lat: number;
+  lon: number;
+  details: WeatherDetails;
   temp: number;
   feels_like: number;
   description: string;

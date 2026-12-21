@@ -5,16 +5,17 @@
 ```
 App
 ├─ Header
-├─ Form (modal overlay, focus trap)
+├─ Form (modal overlay, focus trap, sugerencias de ciudad)
 ├─ <main> (aria-live="polite")
 │  ├─ Spinner
 │  ├─ Alert
 │  └─ Dashboard (bento grid)
 │     ├─ Hero Card (inline)
 │     ├─ Metrics Card (inline)
+│     ├─ Detailed Metrics (inline, se despliega desde Metrics Card)
 │     ├─ Hourly Forecast (inline)
-│     ├─ Radar Canvas (inline, Canvas API)
-│     └─ 5-Day Outlook (inline)
+│     ├─ Radar (componente, teselas OSM + OpenWeatherMap)
+│     └─ Daily Outlook (inline)
 ├─ BottomNav (inline, solo móvil)
 └─ FAB Button (inline)
 ```
@@ -73,7 +74,6 @@ Barra de navegación superior fija con glassmorphism (`backdrop-filter: blur`).
 - Logo "SKYCAST"
 - Links PRONÓSTICO/RADAR (ocultos en móvil)
 - Toggle de tema con icono contextual (`Flame` / `Compass`) y etiqueta CARMESÍ / AZUL ÉLITE
-- Botones simulados Notificaciones/Configuración
 
 ---
 
@@ -89,7 +89,7 @@ Modal overlay para búsqueda de ciudad.
 |------|------|-------------|
 | `isOpen` | `boolean` | Visibilidad |
 | `onClose` | `() => void` | Cierra modal |
-| `fetchWeather` | `(search: SearchType) => Promise<void>` | Función del store |
+| `fetchWeather` | `(search: SearchType) => Promise<string \| null>` | Función del store; resuelve `null` si tuvo éxito o el mensaje de error |
 
 **Estado local:**
 
@@ -98,9 +98,19 @@ Modal overlay para búsqueda de ciudad.
 | `search` | `SearchType` | `{ city, country }` |
 | `alert` | `string` | Mensaje de validación |
 | `isSubmitting` | `boolean` | Spinner de carga del botón |
+| `activeIndex` | `number` | Sugerencia resaltada con el teclado (-1 = ninguna) |
+
+**Del store (selectores):** `suggestions`, `fetchSuggestions`, `clearSuggestions`, `fetchWeatherForPlace`.
+
+**Sugerencias de ciudad:**
+- Mientras se escribe (mín. 2 caracteres, debounce de 350 ms) se consultan hasta 5 ciudades al geocoding.
+- Se muestran con estado/región y nombre del país en español (`Intl.DisplayNames`).
+- Teclado: ↑/↓ para moverse, Enter para elegir. Ratón: clic.
+- Elegir una sugerencia carga el clima directamente por coordenadas (`fetchWeatherForPlace`).
+- Patrón combobox ARIA: `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant` y lista `role="listbox"`.
 
 **Accesibilidad (WCAG 2.1):**
-- `role="dialog"` + `aria-modal="true"` + `aria-label`.
+- `role="dialog"` + `aria-modal="true"` + `aria-labelledby` en el contenedor del modal.
 - **Focus trap:** Tab cicla entre primer/último elemento focusable.
 - **Escape** cierra el modal.
 - **Restaura foco** al elemento que abrió el modal.
@@ -108,12 +118,12 @@ Modal overlay para búsqueda de ciudad.
 - Auto-focus al input de ciudad al abrir.
 
 **Validación:**
-- Campos obligatorios (validación JS + atributos HTML `required`).
+- Solo la ciudad es obligatoria; el país es un filtro opcional ("Cualquier país").
 - `maxLength={100}` en input de ciudad.
 - Botón deshabilitado durante submitting.
-- **No cierra el modal si falla la API** — muestra error y permite reintentar.
+- **No cierra el modal si la búsqueda falla** (ciudad no encontrada, red, API key…): muestra el mensaje dentro del modal y permite reintentar.
 
-**Datos de países:** `src/data/countries.ts` (7 países predefinidos).
+**Datos de países:** `src/data/countries.ts` (filtro opcional; ~30 países ordenados por nombre en español). Cualquier ciudad del mundo se puede buscar sin elegir país.
 
 ---
 
@@ -137,21 +147,29 @@ Panel principal con layout bento grid. 5 secciones renderizadas inline.
 - Grid: `span 8` desktop / `span 12` móvil.
 
 #### 2. Metrics Card
-- Air Quality (pulsante coloreado por AQI), Humedad, Viento, Presión.
+- Calidad del aire (pulsante coloreado por AQI), Humedad, Viento, Presión.
+- Botón "MÉTRICAS DETALLADAS" (`aria-expanded`) que despliega la sección 2b.
 - Grid: `span 4` desktop / `span 12` móvil.
+
+#### 2b. Métricas detalladas
+- Amanecer, atardecer (hora local de la ciudad), visibilidad, nubosidad y mín./máx. de la observación actual.
+- Lista de definiciones (`<dl>`) en una tarjeta de ancho completo.
+- Grid: `span 12`.
 
 #### 3. Hourly Forecast
 - Timeline horizontal scrolleable, 8 items (24h). Primer item: "AHORA".
 - Grid: `span 12`.
 
-#### 4. Radar Canvas
-- Simulación de radar con Canvas API y `requestAnimationFrame`.
-- **Pausa automáticamente** cuando la pestaña está oculta (`visibilitychange`).
-- Controles: zoom (0.5–2.5), velocidad (0.5x/1.5x/3.0x).
-- Colores se adaptan al tema activo.
+#### 4. Radar
+- Componente propio: `src/components/Radar/Radar.tsx` (props `lat`, `lon`, `cityName`).
+- Mapa real centrado en la ciudad: cuadrícula de 5×3 teselas de 256 px en proyección Web Mercator, sin librerías de mapas.
+- Mapa base: teselas de OpenStreetMap, oscurecidas con un filtro CSS para encajar en ambos temas.
+- Capa meteorológica de OpenWeatherMap (`precipitation_new` o `clouds_new`) con la misma API key.
+- Controles: zoom (3–10) y cambio de capa precipitación ↔ nubes.
+- Muestra la atribución obligatoria de OpenStreetMap y OpenWeather.
 - Grid: `span 6` desktop / `span 12` móvil.
 
-#### 5. 5-Day Outlook
+#### 5. Daily Outlook
 - Lista vertical: día, ícono, temp_max, temp_min.
 - Solo incluye días con al menos 4 tramos de 3 h (medio día) de datos; el título muestra el número real de días ("PRÓXIMOS N DÍAS").
 - Grid: `span 6` desktop / `span 12` móvil.
