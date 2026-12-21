@@ -35,7 +35,7 @@ const currentWeather = {
   timezone: MADRID_TZ,
   visibility: 10000,
   main: { temp: 5.6, feels_like: 1.2, temp_min: 4.8, temp_max: 6.4, pressure: 1024, humidity: 76 },
-  wind: { speed: 7.2 },
+  wind: { speed: 7.2, deg: 315 },
   clouds: { all: 0 },
   sys: { country: "ES", sunrise: toSec("2026-12-21T07:34:00Z"), sunset: toSec("2026-12-21T16:51:00Z") },
   weather: [{ main: "Clear", description: "cielo claro", icon: "01d" }],
@@ -50,6 +50,7 @@ const forecast = {
     return {
       dt,
       dt_txt: new Date(dt * 1000).toISOString().replace("T", " ").slice(0, 19),
+      pop: (i % 4) * 0.2, // 0, 20, 40, 60 %
       main: { temp, temp_min: temp - 1, temp_max: temp + 1 },
       weather: [{ main: "Clouds", description: "nubes", icon: "03d" }],
     };
@@ -137,9 +138,12 @@ describe("fetchWeather", () => {
       temp: 5.6, // kept unrounded; rounding/°F happen at display time
       icon: "01d",
       windSpeed: 26, // 7.2 m/s → km/h
+      windDeg: 315,
+      timezone: MADRID_TZ,
       airQuality: { aqi: 2, label: "Buena" },
       updatedAt: NOW.getTime(),
-      details: { sunrise: "08:34", sunset: "17:51", visibilityKm: 10, tempMin: 4.8, tempMax: 6.4 },
+      // Today's range also covers the forecast slots left today (up to 14°)
+      details: { sunrise: "08:34", sunset: "17:51", visibilityKm: 10, tempMin: 4.8, tempMax: 14 },
     });
   });
 
@@ -150,6 +154,7 @@ describe("fetchWeather", () => {
 
     expect(hourly).toHaveLength(8);
     expect(hourly.map((h) => h.time).slice(0, 3)).toEqual(["13:00", "16:00", "19:00"]);
+    expect(hourly.map((h) => h.pop).slice(0, 4)).toEqual([0, 20, 40, 60]);
   });
 
   it("groups daily forecast by local date, skipping today and partial days", async () => {
@@ -163,7 +168,7 @@ describe("fetchWeather", () => {
       "2026-12-24",
       "2026-12-25",
     ]);
-    expect(daily[0]).toMatchObject({ dayName: "MAR", temp_min: 9, temp_max: 18 });
+    expect(daily[0]).toMatchObject({ dayName: "MAR", temp_min: 9, temp_max: 18, pop: 60 });
   });
 
   it("keeps the previous weather and reports 'not found' for an unknown city", async () => {
@@ -260,11 +265,22 @@ describe("persistence", () => {
     );
   });
 
-  it("toggleUnit switches °C/°F and persists it", () => {
-    store().toggleUnit();
+  it("theme defaults to the system preference and ignores old theme names", async () => {
+    storage.set("skycast-theme", "crimson");
+    vi.resetModules();
+    const fresh = (await import("./useWeatherStore")).useWeatherStore;
+    expect(fresh.getState().theme).toBe("system");
+
+    fresh.getState().setTheme("dark");
+    expect(fresh.getState().theme).toBe("dark");
+    expect(storage.get("skycast-theme")).toBe("dark");
+  });
+
+  it("setUnit switches °C/°F and persists it", () => {
+    store().setUnit("F");
     expect(store().unit).toBe("F");
     expect(storage.get("skycast-unit")).toBe("F");
-    store().toggleUnit();
+    store().setUnit("C");
     expect(store().unit).toBe("C");
   });
 });

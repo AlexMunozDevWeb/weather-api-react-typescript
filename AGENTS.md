@@ -27,7 +27,7 @@ Requires Node ≥ 20 (Vitest 4). CI (`.github/workflows/ci.yml`) runs lint, test
 - **Entrypoint**: `index.html` → `src/main.tsx` → `App.tsx`
 - **Component pattern**: `src/components/ComponentName/ComponentName.tsx` + co-located `ComponentName.module.css`
 - **Types**: App types in `src/types/index.ts` (`ProcessedWeather`, `SearchType`, `GeoPlace`…). Raw API types are NOT duplicated there: infer them from the Zod schemas in the store (`z.infer`)
-- **Utils**: `src/utils/index.ts` — `formatTemperature(celsius, unit)` (converts to °C/°F and rounds at display time; the store keeps raw unrounded °C from `units=metric&lang=es`), `isSamePlace`, `formatLocalClock`, `formatTime` / `getDayName` / `getCityDateKey` (take the city's `timezone` offset in seconds and read UTC getters), `getAqiLabel`
+- **Utils**: `src/utils/index.ts` — `formatTemperature(celsius, unit)` (converts to °C/°F and rounds at display time; the store keeps raw unrounded °C from `units=metric&lang=es`), `isSamePlace`, `formatLocalClock`, `formatTime` / `getDayName` / `getCityDateKey` / `formatCityDate` (take the city's `timezone` offset in seconds and read UTC getters), `getAqiLabel`, `getWindDirection`, `getWeatherScene`, `getCountryName`
 - **Store pattern**: Zustand store holds ALL state (weather, loading, error, theme, search UI) and API-fetching actions
 - **No path aliases** configured in tsconfig
 
@@ -42,10 +42,10 @@ Requires Node ≥ 20 (Vitest 4). CI (`.github/workflows/ci.yml`) runs lint, test
 
 ## CSS Conventions
 
-- Global styles in `src/index.css` (reset, theme vars, typography utility classes: `.font-headline`, `.font-display`, `.font-label-caps`, `.font-code`)
+- Global styles in `src/index.css`: design tokens, reset, `.tabular` (tabular numbers) and `.srOnly`. No other global classes: use CSS Modules and the tokens
 - Component-specific styles in CSS Modules
-- Two themes via CSS custom properties on `:root/.theme-crimson` and `.theme-elite`
-- Theme set via `document.body.className = 'theme-crimson' | 'theme-elite'`
+- Light/dark tokens with `light-dark()` on `:root`. Theme preference `"light" | "dark" | "system"` (store `theme`); App sets `document.documentElement.dataset.theme` (removed for `"system"`). Use tokens (`--text`, `--surface`, `--accent`…), never hard-coded colors, except inside `CurrentWeather`, whose sky palette is the same in both themes
+- Dashboard is layout only (`grid-template-areas`); each panel is its own component. `Skeleton.module.css` mirrors the same grid areas: change both together
 - Persisted in localStorage (best-effort, Zod-validated on read): `skycast-theme`, `skycast-unit` (°C/°F), `skycast-last-place`, `skycast-favorites` (max 10)
 
 ## Notable Conventions
@@ -53,8 +53,9 @@ Requires Node ≥ 20 (Vitest 4). CI (`.github/workflows/ci.yml`) runs lint, test
 - **Mixed exports**: Some components use `export default`, others `export const` + `export default` (e.g., `Header.tsx` does both). Prefer what each file already uses.
 - **UI language**: Spanish (labels, errors, form text)
 - **Icons**: lucide-react
-- **Fonts**: Google Fonts (Hanken Grotesk, Geist, JetBrains Mono) loaded in `index.html`
-- **Toggle geolocation**: FAB button calls `fetchWeatherByLocation` via browser Geolocation API
+- **Fonts**: Google Fonts (Hanken Grotesk for display, Geist for UI) loaded in `index.html`
+- **Geolocation**: "Usar mi ubicación" in the search modal, the desktop header and the empty state call `fetchWeatherByLocation`
+- **Hidden text**: `.srOnly` is absolutely positioned; inside a horizontal scroller, give the scroller `position: relative` or it widens the page on mobile
 
 ## Gotchas
 

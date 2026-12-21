@@ -1,65 +1,58 @@
-/* Fallbacks keep the screen readable even if theme variables failed to load */
+/* Fallbacks keep the screen readable even if the design tokens failed to load */
 .container {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   min-height: 100vh;
   padding: 32px;
   text-align: center;
-  font-family: "Geist", sans-serif;
-  background-color: var(--bg-app, #121414);
-  color: var(--on-surface, #e3e2e2);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  background: var(--bg, #0a0f1a);
+  color: var(--text, #e8edf7);
 }
 
 .icon {
-  color: #fbbf24;
-  margin-bottom: 16px;
+  color: #f59e0b;
 }
 
 .title {
   font-size: 2.4rem;
-  margin-bottom: 8px;
 }
 
 .text {
-  font-size: 1.4rem;
-  color: var(--on-surface-variant, #c4c7c7);
-  margin-bottom: 24px;
-  max-width: 480px;
+  max-width: 440px;
+  color: var(--text-muted, #a6b0c4);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .primaryBtn,
 .secondaryBtn {
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 1.3rem;
-  cursor: pointer;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-weight: 600;
 }
 
 .primaryBtn {
-  background-color: var(--primary, #e11d48);
-  color: #fff;
-  border: none;
-  font-weight: 700;
+  background: var(--accent, #8aaeff);
+  color: var(--on-accent, #0a1430);
 }
 
 .secondaryBtn {
-  background-color: transparent;
-  color: var(--on-surface, #e3e2e2);
-  border: 1px solid var(--border-color, #262626);
-  font-weight: 600;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  color: var(--text, #e8edf7);
 }
 
 .primaryBtn:hover,
 .secondaryBtn:hover {
-  filter: brightness(1.15);
+  filter: brightness(1.08);
 }

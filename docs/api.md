@@ -58,7 +58,7 @@ GET /data/2.5/weather?lat={lat}&lon={lon}&appid={appId}&units=metric&lang=es
   "dt": 1700000000,
   "timezone": 3600,
   "main": { "temp": 10.0, "feels_like": 7.35, "humidity": 65, "pressure": 1013 },
-  "wind": { "speed": 3.5 },
+  "wind": { "speed": 3.5, "deg": 315 },
   "clouds": { "all": 20 },
   "sys": { "country": "ES", "sunrise": 1700000000, "sunset": 1700040000 },
   "weather": [{ "main": "Clear", "description": "cielo despejado", "icon": "01d" }]
@@ -80,6 +80,7 @@ GET /data/2.5/forecast?lat={lat}&lon={lon}&appid={appId}&units=metric&lang=es
   "list": [{
     "dt": 1700000000,
     "dt_txt": "2024-01-15 12:00:00",
+    "pop": 0.4,
     "main": { "temp": 10.0, "temp_min": 6.85, "temp_max": 12.85 },
     "weather": [{ "main": "Clouds", "description": "nubes dispersas", "icon": "03d" }]
   }]
@@ -116,6 +117,9 @@ Las respuestas crudas se transforman en `ProcessedWeather` dentro de `fetchWeath
 |---------------|---------|-------|
 | Temperatura °C → unidad elegida | El store guarda °C sin redondear; al mostrar: `Math.round(c)` o `Math.round(c × 9/5 + 32)` | `formatTemperature(celsius, unit)` |
 | Viento m/s→km/h | `Math.round(speed * 3.6)` | inline |
+| Dirección del viento (grados)→`NO`, "noroeste" | sector de 45° más cercano | `getWindDirection()` |
+| Probabilidad de lluvia 0–1→% | `Math.round((pop ?? 0) * 100)` | `toPercent()` (store) |
+| Icono→escena del fondo | `"10n"` → `{ scene: "rain", isDay: false }` | `getWeatherScene()` |
 | Hora Unix→`HH:MM` (hora local de la ciudad) | `new Date((ts + timezone) * 1000)` + getters UTC | `formatTime()` |
 | Día Unix→`LUN` (hora local de la ciudad) | `days[date.getUTCDay()]` | `getDayName()` |
 | AQI num→label | switch 1-5 | `getAqiLabel()` |
@@ -123,14 +127,18 @@ Las respuestas crudas se transforman en `ProcessedWeather` dentro de `fetchWeath
 ### Pronóstico horario
 
 - Primeros 8 items del array (24h en intervalos de 3h).
-- Cada item → `HourlyForecast` con hora, temp, ícono, descripción.
+- Cada item → `HourlyForecast` con hora, temp, ícono, descripción y `pop` (probabilidad de lluvia, %).
 
 ### Pronóstico diario
 
 - Items agrupados por fecha local de la ciudad (`getCityDateKey(dt, timezone)`).
 - Se excluye el día actual de la ciudad (no del navegador).
 - Se toman los primeros 5 días.
-- Para cada día: `temp_min` (mínimo de los `temp_min` del grupo), `temp_max` (máximo de los `temp_max`), ícono del item del medio.
+- Para cada día: `temp_min` (mínimo de los `temp_min` del grupo), `temp_max` (máximo de los `temp_max`), `pop` (máxima del día), ícono del item del medio.
+
+### Rango de hoy
+
+`details.tempMin` / `details.tempMax` combinan la observación actual con los tramos del pronóstico que quedan hoy (fecha local de la ciudad), así que reflejan el rango del día y no solo el de la observación.
 
 ## Estructura `ProcessedWeather`
 
@@ -140,12 +148,14 @@ type ProcessedWeather = {
   countryCode: string;    // País (ISO)
   lat: number;
   lon: number;
-  details: WeatherDetails; // amanecer, atardecer, visibilidad, mín./máx.
+  timezone: number;       // desplazamiento UTC de la ciudad, en segundos
+  details: WeatherDetails; // amanecer, atardecer, visibilidad, mín./máx. de hoy
   temp: number;           // °C actual, sin redondear
   feels_like: number;     // °C sensación, sin redondear
   description: string;    // "cielo despejado"
   humidity: number;       // %
   windSpeed: number;      // km/h
+  windDeg: number | null; // de dónde sopla, en grados (null si la API no lo da)
   clouds: number;         // %
   pressure: number;       // hPa
   airQuality: AirQuality; // { aqi, label }

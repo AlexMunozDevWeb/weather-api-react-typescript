@@ -2,7 +2,7 @@
 
 ## Visión General
 
-SkyCast es una SPA (Single Page Application) construida con React 18 + TypeScript que consume la API de OpenWeatherMap para mostrar datos meteorológicos en tiempo real. Utiliza un store centralizado con Zustand, validación de respuestas con Zod y un sistema de temas dual (Crimson/Elite) basado en CSS Custom Properties.
+SkyCast es una SPA (Single Page Application) construida con React 18 + TypeScript que consume la API de OpenWeatherMap para mostrar datos meteorológicos en tiempo real. Utiliza un store centralizado con Zustand, validación de respuestas con Zod y temas claro/oscuro (o los del sistema) definidos con CSS Custom Properties y `light-dark()`.
 
 ## Diagrama de Componentes
 
@@ -12,21 +12,19 @@ index.html
        └─ ErrorBoundary
             └─ App.tsx
                  ├─ <a> SkipNav          (accesibilidad, oculto visualmente)
-                 ├─ Header               (barra de navegación superior)
-                 ├─ Form                 (modal de búsqueda con focus trap y sugerencias)
+                 ├─ Header               (buscador, ubicación, °C/°F y tema)
+                 ├─ Form                 (buscador con focus trap, sugerencias y ubicación)
                  ├─ <p role="status">    (anuncios para lectores de pantalla)
                  ├─ <main>               (aria-busy durante la carga)
-                 │    ├─ Spinner         (estado de carga)
-                 │    ├─ Alert           (errores / ciudad no encontrada)
-                 │    └─ Dashboard       (bento grid con 5 secciones)
-                 │         ├─ Hero Card
-                 │         ├─ Metrics Card
-                 │         ├─ Detailed Metrics (desplegable)
-                 │         ├─ Hourly Forecast (24h)
-                 │         ├─ Radar           (teselas OSM + OpenWeatherMap)
-                 │         └─ Daily Outlook
-                 ├─ BottomNav            (móvil, solo < 768px)
-                 └─ FAB Button           (geolocalización)
+                 │    ├─ Skeleton        (estado de carga)
+                 │    ├─ Alert / EmptyState (errores)
+                 │    └─ Dashboard       (rejilla responsive)
+                 │         ├─ CurrentWeather  (fondo según el clima)
+                 │         ├─ Conditions      (8 indicadores)
+                 │         ├─ HourlyStrip     (24h)
+                 │         ├─ DailyOutlook    (próximos días)
+                 │         └─ Radar           (teselas OSM + OpenWeatherMap)
+                 └─ BottomNav            (móvil, solo < 768px)
 ```
 
 ## Flujo de Datos
@@ -34,7 +32,7 @@ index.html
 ```
 ┌──────────────┐     ┌────────────────────┐     ┌──────────────────┐
 │  User Input  │────▶│  useWeatherStore   │────▶│  OpenWeatherMap  │
-│  (Form / FAB)│     │  (Zustand)         │     │  API (REST)      │
+│ (Form/Header)│     │  (Zustand)         │     │  API (REST)      │
 └──────────────┘     └────────────────────┘     └──────────────────┘
                              │                         │
                      AbortController            3 requests en paralelo
@@ -50,7 +48,7 @@ index.html
                              ▼
                      ┌────────────────────┐
                      │  Dashboard UI      │
-                     │  (bento grid)      │
+                     │  (rejilla)         │
                      └────────────────────┘
 ```
 
@@ -72,7 +70,7 @@ index.html
 
 ### Geolocalización
 
-1. Usuario presiona FAB (`MapPin`).
+1. Usuario pulsa "Usar mi ubicación" (buscador, header o estado vacío).
 2. `navigator.geolocation.getCurrentPosition()` solicita permiso.
 3. **Solo después del permiso** se activa `loading: true`.
 4. Con coordenadas, `fetchWeatherDetails(lat, lon)` ejecuta el mismo pipeline.
@@ -103,9 +101,8 @@ weather-api-react-typescript/
 │   │   ├── Radar/
 │   │   │   ├── Radar.tsx
 │   │   │   └── Radar.module.css
-│   │   └── Spinner/
-│   │       ├── Spinner.tsx
-│   │       └── Spinner.module.css
+│   │   ├── Conditions/, CurrentWeather/, DailyOutlook/, EmptyState/,
+│   │   │   HourlyStrip/, Skeleton/, WeatherIcon/   (mismo patrón: .tsx + .module.css)
 │   ├── data/
 │   │   └── countries.ts
 │   ├── store/
@@ -134,21 +131,22 @@ weather-api-react-typescript/
 
 ## Sistema de Temas
 
-Dos temas definidos como CSS Custom Properties en `src/index.css`:
+Tokens en `src/index.css`; cada color define su valor claro y oscuro con `light-dark()` (ver `docs/components.md`).
 
-| Tema | `--primary` | `--rounded-card` | `--rounded-element` |
-|------|------------|-----------------|---------------------|
-| **Crimson** (`:root`, `.theme-crimson`) | `#e11d48` | `0px` (sharp) | `0px` |
-| **Elite** (`.theme-elite`) | `#00a3ff` | `24px` | `12px` |
+| Preferencia | Efecto |
+|-------------|--------|
+| `system` (por defecto) | Sin atributo: `color-scheme: light dark` sigue `prefers-color-scheme` |
+| `light` / `dark` | `<html data-theme="…">` fuerza `color-scheme` |
 
-- Se aplica via `document.body.className`.
-- Se persiste en `localStorage` key `skycast-theme`.
+- Lo aplica `App` en `document.documentElement.dataset.theme`.
+- Se persiste en `localStorage` key `skycast-theme`; los valores antiguos (`crimson`/`elite`) pasan a `system`.
+- La tarjeta `CurrentWeather` tiene su propia paleta (cielos según el clima), igual en ambos temas.
 
 ## Persistencia (localStorage)
 
 | Clave | Contenido |
 |-------|-----------|
-| `skycast-theme` | `"crimson"` o `"elite"` |
+| `skycast-theme` | `"light"`, `"dark"` o `"system"` |
 | `skycast-unit` | `"C"` o `"F"` |
 | `skycast-last-place` | Última ciudad mostrada (`GeoPlace` en JSON) |
 | `skycast-favorites` | Hasta 10 ciudades favoritas (`GeoPlace[]` en JSON) |

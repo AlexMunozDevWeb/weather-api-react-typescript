@@ -35,7 +35,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     if (this.state.hasError) {
       return (
         <div className={styles.container} role="alert">
-          <AlertTriangle size={48} className={styles.icon} />
+          <AlertTriangle size={40} className={styles.icon} aria-hidden="true" />
           <h2 className={styles.title}>Algo salió mal</h2>
           <p className={styles.text}>
             Ha ocurrido un error inesperado. Puedes intentarlo de nuevo o recargar la página.
